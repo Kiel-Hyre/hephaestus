@@ -1,0 +1,49 @@
+# A language where the spaces in front of a line say what belongs together, like
+# Python. It has no types to write: they are found out.
+
+name: Snake
+file: .snake
+numbers: decimal
+
+comment: #
+quote: " '
+
+block: : <indented>
+
+set: <name> = <value> <line>
+increase: <name> += <value> <line>
+decrease: <name> -= <value> <line>
+show: print ( <values> ) <line>
+
+if: if <value> <block>
+else if: elif <value> <block>
+else: else <block>
+while: while <value> <block>
+count below: for <name> in range ( <from> , <to> ) <block>
+count below: for <name> in range ( <from> , <to> , <step> ) <block>
+each: for <name> in <list> <block>
+stop: break <line>
+skip: continue <line>
+
+function: def <name> ( <params> ) <block>
+param: <name>
+return: return <value> <line>
+return: return <line>
+action: <value> <line>
+call: <name> ( <values> )
+
+yes: True
+no: False
+list: [ <values> ]
+item: <list> [ <place> ]
+length: len ( <value> )
+change item: <list> [ <place> ] = <value> <line>
+add: <list> . append ( <value> ) <line>
+remove: del <list> [ <place> ] <line>
+
+answer: input ( )
+answer: input ( <value> )
+to whole: int ( <value> )
+to decimal: float ( <value> )
+to text: str ( <value> )
+power: **

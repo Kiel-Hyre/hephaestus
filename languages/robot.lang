@@ -1,0 +1,49 @@
+# A language of plain words. It has no brackets: code ends where `done` is.
+
+name: Robot
+file: .robot
+numbers: decimal
+
+comment: note
+
+set: remember <name> as <value> <line>
+show: say <value> <line>
+show: say <values> <line>
+ask: listen for <name> <line>
+
+if: when <value> then <code>
+else if: or when <value> then <code>
+else: otherwise <code>
+end if: done
+while: as long as <value> <code> done
+repeat: do this <value> times <code> done
+each: for every <name> in <list> <code> done
+stop: enough <line>
+
+function: learn <name> with <params> <line> <code> done
+function: learn <name> <line> <code> done
+param: <name>
+return: answer <value> <line>
+action: please <value> <line>
+call: <name> with <values>
+call: <name> now
+
+between: and
+and: and also
+or: or else
+equal: is
+not equal: is not
+less: is less than
+more: is more than
+plus: plus
+minus: minus
+times: times
+divide: divided by
+yes: true
+no: false
+
+list: these <values>
+length: size of <value>
+item: item <place> of <list>
+add: put <value> in <list> <line>
+to decimal: number <value>

@@ -1,0 +1,58 @@
+# A language with types, ; and { }, like C and Java. For pirates.
+
+name: Pirate
+file: .pirate
+numbers: whole and decimal
+
+comment: //
+long comment: /* */
+
+program: set sail <block>
+block: { <code> }
+
+whole type: doubloons
+decimal type: rum
+text type: message
+truth type: truth
+list type: <type> [ ]
+yes: aye
+no: nay
+
+variable: <type> <name> = <value> ;
+variable: <type> <name> ;
+constant: always <type> <name> = <value> ;
+change: <name> = <value> ;
+increase: <name> += <value> ;
+decrease: <name> -= <value> ;
+
+show: shout ( <values> ) ;
+ask: parley ( <name> ) ;
+
+if: if ( <value> ) <block>
+else if: or if ( <value> ) <block>
+else: or else <block>
+while: while ( <value> ) <block>
+count to: count <name> from <from> to <to> <block>
+count to: count <name> from <from> to <to> by <step> <block>
+each: each <name> in <list> <block>
+stop: belay ;
+skip: sail on ;
+
+function: order <name> ( <params> ) gives <type> <block>
+function: order <name> ( <params> ) <block>
+param: <type> <name>
+return: give <value> ;
+return: give up ;
+action: <value> ;
+call: <name> ( <values> )
+
+list: [ <values> ]
+item: <list> [ <place> ]
+length: size of <value>
+change item: <list> [ <place> ] = <value> ;
+add: stow <value> in <list> ;
+remove: toss <place> from <list> ;
+
+to whole: doubloons ( <value> )
+to decimal: rum ( <value> )
+to text: message ( <value> )

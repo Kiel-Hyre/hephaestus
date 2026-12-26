@@ -1,0 +1,38 @@
+# Finds primes, and shows that one function can work for every type
+
+def is_prime(number):
+    if number < 2:
+        return False
+    divider = 2
+    while divider * divider <= number:
+        if number % divider == 0:
+            return False
+        divider += 1
+    return True
+
+def biggest(items):
+    best = items[0]
+    for item in items:
+        if item > best:
+            best = item
+    return best
+
+def fib(n):
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+
+primes = []
+for number in range(0, 50):
+    if is_prime(number):
+        primes.append(number)
+print("Primes:", primes)
+print("There are", len(primes), "and the biggest is", biggest(primes))
+
+# The same function, but now with texts
+print("Last in the alphabet:", biggest(["pear", "apple", "zucchini", "fig"]))
+
+grid = [[1, 2], [3, 4]]
+grid[1][0] = fib(20) / 4
+del grid[0][1]
+print(grid, 2 ** 10, 7 / 2, 'single quotes too')

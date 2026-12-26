@@ -1,0 +1,7 @@
+say "Hello from my own language!"
+
+number = 1
+repeat 10 {
+  number = number * 2
+  say number
+}

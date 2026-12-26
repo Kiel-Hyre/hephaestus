@@ -1,0 +1,13 @@
+{
+  "name": "hephaestus",
+  "version": "0.1.0",
+  "description": "Say what your programming language looks like, and get a compiler for it",
+  "type": "module",
+  "bin": { "forge": "forge.mjs" },
+  "files": ["*.mjs", "compiler.wasm", "languages", "examples", "docs"],
+  "engines": { "node": ">=20.11" },
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\"",
+    "build": "node build.mjs"
+  }
+}

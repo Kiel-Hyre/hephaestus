@@ -1,0 +1,10 @@
+# The smallest language that can still do something. Start here.
+# Each line says how one piece looks. The parts between < and > are holes.
+
+name: Tiny
+file: .tiny
+numbers: decimal
+
+set: <name> = <value> <line>
+show: say <value> <line>
+repeat: repeat <value> { <code> }

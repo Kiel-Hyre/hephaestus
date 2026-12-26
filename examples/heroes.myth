@@ -1,0 +1,24 @@
+?? A small Mythos program. Mythos itself is only a text file here too.
+PANDORA GOLD MONSTERS = 3;
+
+QUEST strength(GOLD level) REWARD GOLD |<|
+  TRIAL (level <= 1) |<| BESTOW 1; |>|
+  BESTOW level * strength(level - 1);
+|>|
+
+OLYMPUS |<|
+  SONG[] heroes = {"Perseus", "Atalanta", "Icarus"};
+  SILVER total;
+  CHRONO (GOLD level PAST 1 FUTURE MONSTERS) |<|
+    SONG hero = heroes[level - 1];
+    total += strength(level + 2) / 4.0;
+    TRIAL (hero == "Icarus") |<|
+      ECHO(hero + " flew too close to the sun");
+    |>| RETRIAL (level > 1 AND NOT CURSED) |<|
+      ECHO(hero + " wins with " + strength(level + 2));
+    |>| VERDICT |<|
+      ECHO(hero + " starts with " + strength(level + 2));
+    |>|
+  |>|
+  ECHO("Total: " + total);
+|>|

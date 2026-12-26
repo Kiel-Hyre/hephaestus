@@ -1,0 +1,17 @@
+[package]
+name = "hephaestus"
+version = "0.1.0"
+edition = "2021"
+description = "A compiler that gets its language from a text file"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

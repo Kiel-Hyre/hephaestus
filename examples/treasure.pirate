@@ -1,0 +1,60 @@
+// Who gets the most gold? Run it with:
+// node forge.mjs languages/pirate.lang examples/treasure.pirate --run
+
+always doubloons CHESTS = 4;
+doubloons found = 0;
+
+/* What one pirate gets, when they
+   share it all equally */
+order share(doubloons gold, doubloons crew) gives rum {
+  if (crew == 0) {
+    give 0.0;
+  }
+  give rum(gold) / crew;
+}
+
+order dig(doubloons depth) gives doubloons {
+  if (depth <= 1) { give 1; }
+  give depth * dig(depth - 1);
+}
+
+order swap(doubloons[] hold, doubloons a, doubloons b) {
+  doubloons kept = hold[a];
+  hold[a] = hold[b];
+  hold[b] = kept;
+}
+
+order sort(doubloons[] hold) {
+  count last from size of hold - 1 to 1 by -1 {
+    count i from 0 to last - 1 {
+      if (hold[i] > hold[i + 1]) { swap(hold, i, i + 1); }
+    }
+  }
+}
+
+set sail {
+  doubloons[] hold = [];
+  count chest from 1 to CHESTS {
+    doubloons gold = dig(chest) * 7 % 50;
+    stow gold in hold;
+    found += gold;
+    shout("Chest", chest, "has", gold, "doubloons");
+  }
+  sort(hold);
+  shout("Sorted:", hold);
+  toss 0 from hold;
+
+  message[] crew = ["Anne", "Jack", "Mary"];
+  each name in crew {
+    if (name == "Jack") {
+      shout(name + " walks the plank");
+      sail on;
+    } or if (name[0] == "M") {
+      shout(name, "gets", share(found, size of crew - 1), "and the last chest of", hold[size of hold - 1]);
+    } or else {
+      shout(name, "gets", share(found, size of crew - 1));
+    }
+  }
+  truth isRich = found > 50 and not (size of crew > 3);
+  shout("Rich?", isRich);
+}
