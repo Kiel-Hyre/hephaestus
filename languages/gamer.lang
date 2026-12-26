@@ -1,0 +1,16 @@
+# Words from games. It only needs ten pieces for functions, loops and choices.
+
+name: Gamer
+file: .gg
+numbers: decimal
+
+set: loot <name> = <value> <line>
+show: shoutout <value> <line>
+if: clutch <value> { <code> }
+else: rip { <code> }
+while: grind while <value> { <code> }
+decrease: <name> nerf <value> <line>
+function: combo <name> ( <params> ) { <code> }
+param: <name>
+return: drop <value> <line>
+call: <name> ( <values> )

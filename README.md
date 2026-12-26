@@ -36,7 +36,7 @@ folder:
 node forge.mjs languages/tiny.lang examples/hello.tiny --run
 ```
 
-There are five languages in [languages](languages), and all of them go through
+There are six languages in [languages](languages), and all of them go through
 the same compiler:
 
 | Language | Looks like | A program |
@@ -45,6 +45,7 @@ the same compiler:
 | [Pirate](languages/pirate.lang) | C and Java, with types, `;` and `{ }` | [treasure.pirate](examples/treasure.pirate) |
 | [Snake](languages/snake.lang) | Python, where the spaces in front of a line count | [primes.snake](examples/primes.snake), [guess.snake](examples/guess.snake) |
 | [Robot](languages/robot.lang) | plain words, without brackets | [kitchen.robot](examples/kitchen.robot) |
+| [Gamer](languages/gamer.lang) | words from games, in ten lines | [boss.gg](examples/boss.gg) |
 | [Mythos](languages/mythos.lang) | a part of [Mythos](https://github.com/Kiel-Hyre/automata-mythos), where this compiler comes from | [heroes.myth](examples/heroes.myth) |
 
 ## Make your own

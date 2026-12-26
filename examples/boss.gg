@@ -1,0 +1,13 @@
+combo hit(power) {
+  drop power * 2 + 5
+}
+
+loot boss = 50
+grind while boss > 0 {
+  boss nerf hit(10)
+  clutch boss > 0 {
+    shoutout "Boss has " + boss + " hp left"
+  } rip {
+    shoutout "GG, boss is down"
+  }
+}

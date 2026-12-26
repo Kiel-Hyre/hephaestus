@@ -18,11 +18,12 @@ const EXAMPLES = {
   'kitchen.robot': {
     lines: ['The egg is ready in 4 minutes', 'The soup takes long: 8', 'The toast takes long: 16', 'Beep', 'Beep', 'There were 3 dishes, first egg']
   },
+  'boss.gg': { lines: ['Boss has 25 hp left', 'GG, boss is down'] },
   'heroes.myth': {
     lines: ['Perseus starts with 6', 'Atalanta wins with 24', 'Icarus flew too close to the sun', 'Total: 37.5']
   }
 };
-const NAMES = { myth: 'mythos' };
+const NAMES = { myth: 'mythos', gg: 'gamer' };
 
 for (const [file, { lines, answers }] of Object.entries(EXAMPLES)) {
   const end = file.split('.')[1];
