@@ -1,6 +1,6 @@
 // The forge command, in a folder of its own
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { after, before } from 'node:test';
@@ -69,6 +69,20 @@ test('imports and files are looked for next to the program, and where it runs', 
   assert.equal(node(['snake.mjs', 'game/main.snake', '--run']).out, 'hi');
   write('game/parts/tools.snake', 'def hello():\n    return x\ndef nothing():\n    return 0');
   assert.match(forge('snake.lang', 'game/main.snake', '--run').wrong, /^game.parts.tools\.snake:2:12 There is no variable `x`\n\n {2}2 \|     return x/);
+});
+
+test('messages say `forge` when npm installed it', () => {
+  const { files } = JSON.parse(read('package.json'));
+  const from = fileURLToPath(new URL('..', import.meta.url));
+  const to = path.join(folder, 'node_modules/hephaestus');
+  const names = readdirSync(from).filter(name => files.some(file => file === name || (file === '*.mjs' && name.endsWith('.mjs'))));
+  for (const name of [...names, 'package.json']) cpSync(path.join(from, name), path.join(to, name), { recursive: true });
+  const installed = (...args) => node([path.join(to, 'forge.mjs'), ...args]);
+  assert.match(installed('--help').out, /^ {2}forge my\.lang hello\.my --run {2,}compile it and run it$/m);
+  assert.match(forge('--help').out, /^ {2}node forge\.mjs my\.lang hello\.my --run {2,}compile it and run it$/m);
+  const made = installed('--new', 'gnome.lang').out;
+  assert.match(made, /^Then: forge gnome\.lang hello\.gnome --run$/m);
+  assert.match(installed('gnome.lang').out, /run it with: forge gnome\.lang hello\.gnome --run/);
 });
 
 test('--pieces shows all of them', () => {

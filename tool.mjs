@@ -44,7 +44,7 @@ function makeReader() {
  * @param {string} [file] the program, or none to only look at the language
  * @returns {number} 0 when all went well, for the shell
  */
-export function work(compiler, look, file, { run = false, wat = false } = {}) {
+export function work(compiler, look, file, { run = false, wat = false, command = 'node forge.mjs' } = {}) {
   let source = '';
   if (file) {
     try {
@@ -69,7 +69,7 @@ export function work(compiler, look, file, { run = false, wat = false } = {}) {
   if (wat) console.log(text);
   if (!run && !wat) for (const { name, detail } of steps) console.log(name.padEnd(12) + detail);
   if (!file) {
-    console.log(`\nNow write a program in ${language.name}, and run it with: node forge.mjs ${look.file} hello${language.file || '.txt'} --run`);
+    console.log(`\nNow write a program in ${language.name}, and run it with: ${command} ${look.file} hello${language.file || '.txt'} --run`);
     return 0;
   }
   if (!run) {

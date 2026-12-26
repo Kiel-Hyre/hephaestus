@@ -29,8 +29,17 @@ repeat 10 {
 
 ## Try it
 
-You need [Node.js](https://nodejs.org) 20.11 or newer, and nothing else. In this
-folder:
+You need [Node.js](https://nodejs.org) 20.11 or newer, and nothing else. Install the
+`forge` command from the [releases](https://github.com/Kiel-Hyre/hephaestus/releases):
+
+```
+npm install -g https://github.com/Kiel-Hyre/hephaestus/releases/download/v0.2.0/hephaestus-0.2.0.tgz
+```
+
+If PowerShell says that scripts are turned off, use `npm.cmd` and `forge.cmd`.
+
+Or download this repository. `node forge.mjs` in its folder does the same as
+`forge`, and this runs an example:
 
 ```
 node forge.mjs languages/tiny.lang examples/hello.tiny --run
@@ -53,7 +62,7 @@ the same compiler:
 **1. Start a language.** This makes a small file that already works:
 
 ```
-node forge.mjs --new elf.lang
+forge --new elf.lang
 ```
 
 **2. Change how it looks.** Each line is `piece: how it looks`. What is between
@@ -68,25 +77,25 @@ if: if ( <value> ) <block>             if (x > 5) { say x }
 
 A piece can have several looks, each on a line of its own. Leave out the pieces
 that you don't want. [docs/pieces.md](docs/pieces.md) has all of them, and so has
-`node forge.mjs --pieces`.
+`forge --pieces`.
 
 **3. Look for mistakes in it.** It says what is wrong and where:
 
 ```
-node forge.mjs elf.lang
+forge elf.lang
 ```
 
 **4. Write a program and run it.**
 
 ```
-node forge.mjs elf.lang hello.elf --run
+forge elf.lang hello.elf --run
 ```
 
 **5. Share it.** This makes one file, `elf.mjs`, that is the compiler of your
 language. Others only need that file and Node.js:
 
 ```
-node forge.mjs elf.lang --pack
+forge elf.lang --pack
 node elf.mjs hello.elf --run
 ```
 
