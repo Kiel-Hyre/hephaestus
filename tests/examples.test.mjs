@@ -51,6 +51,9 @@ test('scores.snake still knows the scores of the time before', () => {
 });
 
 test('every example and every language has a test', () => {
-  assert.deepEqual(readdirSync(new URL('../examples', import.meta.url)).sort(), [...Object.keys(EXAMPLES), ...PARTS].sort());
+  // Compiling and running them can leave other files there, like quest.wasm
+  const ends = Object.values(LANGUAGES).map(look => /^file: (\S+)/m.exec(look)[1]);
+  const programs = readdirSync(new URL('../examples', import.meta.url)).filter(file => ends.some(end => file.endsWith(end)));
+  assert.deepEqual(programs.sort(), [...Object.keys(EXAMPLES), ...PARTS].sort());
   assert.deepEqual(readdirSync(new URL('../languages', import.meta.url)).sort(), Object.keys(LANGUAGES).map(name => `${name}.lang`).sort());
 });
