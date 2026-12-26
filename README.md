@@ -33,7 +33,7 @@ You need [Node.js](https://nodejs.org) 20.11 or newer, and nothing else. Install
 `forge` command from the [releases](https://github.com/Kiel-Hyre/hephaestus/releases):
 
 ```
-npm install -g https://github.com/Kiel-Hyre/hephaestus/releases/download/v0.2.0/hephaestus-0.2.0.tgz
+npm install -g https://github.com/Kiel-Hyre/hephaestus/releases/download/v0.2.1/hephaestus-0.2.1.tgz
 ```
 
 If PowerShell says that scripts are turned off, use `npm.cmd` and `forge.cmd`.
@@ -59,10 +59,12 @@ the same compiler:
 
 ## Make your own
 
-**1. Start a language.** This makes a small file that already works:
+**1. Start a language.** This makes a small one, `elf.lang`, and a program in it,
+`hello.elf`. They already work:
 
 ```
 forge --new elf.lang
+forge elf.lang hello.elf --run
 ```
 
 **2. Change how it looks.** Each line is `piece: how it looks`. What is between
@@ -85,7 +87,7 @@ that you don't want. [docs/pieces.md](docs/pieces.md) has all of them, and so ha
 forge elf.lang
 ```
 
-**4. Write a program and run it.**
+**4. Write programs and run them.**
 
 ```
 forge elf.lang hello.elf --run

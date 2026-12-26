@@ -1,6 +1,6 @@
 {
   "name": "hephaestus",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Say what your programming language looks like, and get a compiler for it",
   "type": "module",
   "bin": { "forge": "forge.mjs" },

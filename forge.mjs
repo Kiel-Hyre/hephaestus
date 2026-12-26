@@ -15,7 +15,7 @@ const USES = [
   ['my.lang hello.my --run', 'compile it and run it'],
   ['my.lang hello.my --wat', 'show the WebAssembly that it compiles to'],
   ['my.lang --pack', 'make my.mjs, the compiler of your language in one file, for others'],
-  ['--new my.lang', 'make a small language to start with'],
+  ['--new my.lang', 'make a small language to start with, and a program in it'],
   ['--pieces', 'show everything that a language can have'],
   ['--help', 'show this']
 ];
@@ -36,6 +36,15 @@ if: if <value> { <code> }
 repeat: repeat <value> { <code> }
 `;
 
+const HELLO = `say "Hello from NAME!"
+
+x = 1
+repeat 3 {
+  say "This is line " + x
+  x = x + 1
+}
+`;
+
 const say = message => {
   console.error(message);
   return 1;
@@ -54,8 +63,13 @@ function showPieces(compiler) {
 function start(file) {
   if (existsSync(file)) return say(`There already is a ${file}`);
   const name = path.basename(file, '.lang').replace(/[^\p{L}\p{N}_]/gu, '') || 'my';
-  writeFileSync(file, STARTER.replace('NAME', name[0].toUpperCase() + name.slice(1)).replace('FILE', name.toLowerCase()), { flag: 'wx' });
-  console.log(`Made ${file}. Write a program in hello.${name.toLowerCase()}, like: say "Hello"\nThen: ${COMMAND} ${file} hello.${name.toLowerCase()} --run`);
+  const title = name[0].toUpperCase() + name.slice(1);
+  const program = path.join(path.dirname(file), `hello.${name.toLowerCase()}`);
+  const isNew = !existsSync(program); // or it is someone's own
+  writeFileSync(file, STARTER.replace('NAME', title).replace('FILE', name.toLowerCase()), { flag: 'wx' });
+  if (isNew) writeFileSync(program, HELLO.replace('NAME', title), { flag: 'wx' });
+  console.log(isNew ? `Made ${file}, a small language, and ${program}, a program in it.` : `Made ${file}, a small language. ${program} was already there, so it is still the same.`);
+  console.log(`Run it with: ${COMMAND} ${file} ${program} --run`);
   return 0;
 }
 

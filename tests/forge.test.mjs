@@ -23,6 +23,7 @@ const write = (name, text) => writeFileSync(path.join(folder, name), text);
 test('a new language works right away, and can be packed for others', () => {
   assert.equal(forge('--new', 'elf.lang').status, 0);
   assert.match(forge('--new', 'elf.lang').wrong, /already is/);
+  assert.deepEqual(forge('elf.lang', 'hello.elf', '--run'), { status: 0, out: 'Hello from Elf!\nThis is line 1\nThis is line 2\nThis is line 3', wrong: '' });
   write('hello.elf', 'x = 1 / 2\nif x < 1 {\n  say "Hello " + x\n}\n');
   assert.deepEqual(forge('elf.lang', 'hello.elf', '--run'), { status: 0, out: 'Hello 0.5', wrong: '' });
 
@@ -36,6 +37,13 @@ test('a new language works right away, and can be packed for others', () => {
   assert.match(node(['elf.mjs', '--language']).out, /name: Elf/);
   write('bad.elf', 'say y');
   assert.match(node(['elf.mjs', 'bad.elf']).wrong, /^bad\.elf:1:5 There is no variable `y`/);
+});
+
+test('a new language leaves a program alone that is already there', () => {
+  mkdirSync(path.join(folder, 'mine'));
+  write('mine/hello.orc', 'say "my own"');
+  assert.match(forge('--new', 'mine/orc.lang').out, /hello\.orc was already there/);
+  assert.equal(forge('mine/orc.lang', 'mine/hello.orc', '--run').out, 'my own');
 });
 
 test('it says where a mistake is, and tells the shell', () => {
@@ -81,7 +89,7 @@ test('messages say `forge` when npm installed it', () => {
   assert.match(installed('--help').out, /^ {2}forge my\.lang hello\.my --run {2,}compile it and run it$/m);
   assert.match(forge('--help').out, /^ {2}node forge\.mjs my\.lang hello\.my --run {2,}compile it and run it$/m);
   const made = installed('--new', 'gnome.lang').out;
-  assert.match(made, /^Then: forge gnome\.lang hello\.gnome --run$/m);
+  assert.match(made, /^Run it with: forge gnome\.lang hello\.gnome --run$/m);
   assert.match(installed('gnome.lang').out, /run it with: forge gnome\.lang hello\.gnome --run/);
 });
 
