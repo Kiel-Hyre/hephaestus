@@ -104,6 +104,7 @@ node elf.mjs hello.elf --run
 | `<indented>` | statements that are further in than the line above, like in Python |
 | `<line>` | the end of the line |
 | `<list>` `<place>` `<from>` `<to>` `<step>` | a value too, for one use |
+| `<start>` `<after>` | one statement in a `for`, like `i = 0` and `i += 1` |
 
 ### With types or without
 

@@ -38,6 +38,8 @@ pub struct Look {
     /// The same as someone wrote it
     pub text: String,
     pub place: Place,
+    /// One without its ending, which only a `for` can use
+    pub is_short: bool,
 }
 
 impl Look {
@@ -132,7 +134,32 @@ impl Language {
         language.check()?;
         language.finish();
         language.check_signs()?;
+        language.shorten();
         Ok(language)
+    }
+
+    /// In `for ( i = 0 ; i < 5 ; i += 1 )`, the last `;` of `i += 1 ;` is gone. So
+    /// add those statements once more, without their ending. That is `<line>`, or
+    /// what is behind the value where a variable gets one.
+    fn shorten(&mut self) {
+        if !self.has("for") {
+            return;
+        }
+        let endings: Vec<Part> = self.looks.iter().filter(|look| ["variable", "set", "change", "constant"].contains(&look.piece.name)).filter_map(|look| {
+            match &look.parts[..] {
+                [.., Part::Hole("value"), Part::Sign(sign)] if ")]}".contains(&**sign) => None,
+                [.., Part::Hole("value"), end @ (Part::Sign(_) | Part::Word(_))] => Some(end.clone()),
+                _ => None,
+            }
+        }).chain([Part::Hole("line")]).collect();
+        let shorts: Vec<Look> = self.looks.iter().filter(|look| pieces::is_short(look.piece)).filter_map(|look| {
+            let has_ending = look.parts.last().is_some_and(|last| endings.contains(last));
+            let parts = look.parts[..look.parts.len() - has_ending as usize].to_vec();
+            let ending = match look.parts.last()? { Part::Word(text) | Part::Sign(text) => text.to_string(), Part::Hole(hole) => format!("<{hole}>") };
+            let text = if has_ending { look.text.trim_end_matches(ending.as_str()).trim_end().to_string() } else { look.text.clone() };
+            (!parts.is_empty()).then_some(Look { piece: look.piece, parts, text, place: look.place, is_short: true })
+        }).collect();
+        self.looks.extend(shorts);
     }
 
     fn add(&mut self, piece: &'static Piece, text: &str, place: Place) -> Result<(), Problem> {
@@ -227,6 +254,9 @@ impl Language {
                         if ["variable", "change"].contains(&piece) && ["variable", "change"].contains(&other) { ". Use `set` to do both" } else { "" }));
                 }
             }
+        }
+        if let (Some(look), false) = (self.looks_of("for").next(), self.looks.iter().any(|look| pieces::is_short(look.piece) && look.piece.name != "action")) {
+            return Err(Problem::new(look.place, "With `for`, your language also needs a way to change a variable, like: set: <name> = <value> <line>"));
         }
         for (piece, first) in [("else if", "if"), ("else", "if"), ("end if", "if"), ("yes", "no"), ("no", "yes")] {
             if let (Some(look), false) = (self.looks_of(piece).next(), self.has(first)) {
@@ -362,9 +392,9 @@ fn read_look(piece: &'static Piece, text: &str, place: Place) -> Result<Look, Pr
         return problem(format!("`{}` can only have code in one place", piece.name));
     }
     let is_plain = |part: &Part| !matches!(part, Part::Hole(_));
-    let is_open = |part: &Part| matches!(part, Part::Hole(hole) if pieces::is_value(hole) || ["values", "params"].contains(hole));
+    let is_open = |part: &Part| matches!(part, Part::Hole(hole) if pieces::is_value(hole) || ["values", "params", "start", "after"].contains(hole));
     if parts.windows(2).any(|pair| is_open(&pair[0]) && is_open(&pair[1])) {
-        return problem("Put a word or a sign between two values, or nobody can tell where the first one ends".into());
+        return problem("Put a word or a sign between these two, or nobody can tell where the first one ends".into());
     }
     let can_be_bare = ["action", "param", "block"].contains(&piece.name);
     if !can_be_bare && !parts.iter().any(is_plain) && !(piece.name == "variable" && has("type")) {
@@ -377,5 +407,5 @@ fn read_look(piece: &'static Piece, text: &str, place: Place) -> Result<Look, Pr
         "between" if parts.len() != 1 || !is_plain(&parts[0]) => return problem("`between` is one word or sign, like: ,".into()),
         _ => {}
     }
-    Ok(Look { piece, parts, text: text.into(), place })
+    Ok(Look { piece, parts, text: text.into(), place, is_short: false })
 }

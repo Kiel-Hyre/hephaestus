@@ -70,12 +70,14 @@ pub const PIECES: &[Piece] = &[
     piece("constant", Statement, "makes a variable that never changes", &["name", "value"], &["type"], "always <name> = <value> ;"),
     piece("set", Statement, "makes a variable the first time, and changes it after that", &["name", "value"], &[], "<name> = <value> <line>"),
     piece("change", Statement, "gives a variable another value", &["name", "value"], &[], "<name> = <value> ;"),
-    piece("increase", Statement, "adds something to a variable", &["name", "value"], &[], "<name> += <value> ;"),
-    piece("decrease", Statement, "takes something off a variable", &["name", "value"], &[], "<name> -= <value> ;"),
+    piece("increase", Statement, "adds something to a variable. Without a value it adds 1", &["name"], &["value"], "<name> += <value> ;"),
+    piece("decrease", Statement, "takes something off a variable. Without a value it takes off 1", &["name"], &["value"], "<name> -= <value> ;"),
     piece("show", Statement, "shows a value, or more of them. Without one it shows an empty line", &[], &["value", "values"], "shout <value> ;"),
     piece("ask", Statement, "puts what someone types in a variable", &["name"], &[], "ask <name> ;"),
     piece("if", Statement, "only does its block when the value is yes", &["value", "block"], &[], "if ( <value> ) <block>"),
     piece("while", Statement, "repeats as long as the value is yes", &["value", "block"], &[], "while ( <value> ) <block>"),
+    piece("for", Statement, "does the start once, and repeats as long as the value is yes. After every round it does what is in `<after>`",
+        &["value", "after", "block"], &["start"], "for ( <start> ; <value> ; <after> ) <block>"),
     piece("repeat", Statement, "repeats a number of times", &["value", "block"], &[], "repeat <value> times <block>"),
     piece("count to", Statement, "counts. The last number is included", &["name", "from", "to", "block"], &["type", "step"],
         "count <name> from <from> to <to> <block>"),
@@ -136,6 +138,12 @@ pub fn find(name: &str) -> Option<&'static Piece> {
 /// Holes with a value in them, which can be anything from 1 to a whole sum
 pub fn is_value(hole: &str) -> bool {
     ["value", "from", "to", "step", "list", "place"].contains(&hole)
+}
+
+/// What can be in `<start>` and `<after>` of a `for`: one statement, without the
+/// `;` or the end of the line that is behind it anywhere else
+pub fn is_short(piece: &Piece) -> bool {
+    ["variable", "set", "change", "increase", "decrease", "add", "remove", "change item", "action"].contains(&piece.name)
 }
 
 /// Holes for a few lines of code. They can stand in for each other: a block that

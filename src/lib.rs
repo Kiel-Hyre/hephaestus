@@ -71,7 +71,7 @@ fn work(look: &str, program: Option<&str>, way: &str, steps: &mut Steps, about: 
     -> Result<(), (&'static str, Vec<Problem>)> {
     let language = Language::read(look).map_err(|problem| ("language", vec![problem]))?;
     *about = format!("{{\"name\":{},\"file\":{}}}", json(&language.name), json(&language.file));
-    let own = language.looks.iter().filter(|look| look.place.line > 0).count();
+    let own = language.looks.iter().filter(|look| look.place.line > 0 && !look.is_short).count();
     steps.add("Language", format!("{}: {} with a look of their own", language.name, number(own, "piece")));
     let Some(program) = program else { return Ok(()) };
 

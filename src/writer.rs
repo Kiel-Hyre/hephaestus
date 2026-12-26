@@ -445,6 +445,13 @@ impl Writer<'_> {
                 to.emit("br_if", stop);
                 to.loop_body(stop, skip, body);
             }),
+            Do::For(test, body, after) => self.repeat(|to, stop, skip| {
+                to.value(test);
+                to.emit("i32.eqz", ());
+                to.emit("br_if", stop);
+                to.loop_body(stop, skip, body);
+                to.block(after);
+            }),
             Do::Repeat(times, body) => {
                 let left = self.local("left", Wasm::I64);
                 self.whole(times);

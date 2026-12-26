@@ -45,6 +45,21 @@ test('operators can be words or other signs, and can be turned off', () => {
   assert.match(problem(`${BASE}${SHOW}power:`, 'say 2 ^ 3'), /`\^` means nothing in My/);
 });
 
+test('a for like in C', () => {
+  const look = `name: C\nfile: .c\nnumbers: whole and decimal\nwhole type: int\nblock: { <code> }\nshow: print ( <value> ) ;
+variable: <type> <name> = <value> ;\nchange: <name> = <value> ;\nincrease: <name> += <value> ;\nincrease: <name> ++ ;
+if: if ( <value> ) <block>\nstop: break ;\nskip: continue ;
+for: for ( <start> ; <value> ; <after> ) <block>\nfor: for ( ; <value> ; <after> ) <block>`;
+  shows(look, 'for (int i = 0; i < 5; i++) { print(i); }', ['0', '1', '2', '3', '4']);
+  shows(look, 'for (int i = 9; i > 0; i += -3) { if (i == 6) { continue; } print(i); }', ['9', '3']);
+  shows(look, 'int i = 2; for (; 1 == 1; i++) { if (i == 4) { break; } } print(i);', ['4']);
+  assert.equal(problem(look, 'for (int i = 0; i < 5; i++) { }\nprint(i);'), '2:7 There is no variable `i`. Did you mean `if`?');
+  assert.equal(problem(look, 'for (int i = 0; i < 5; break) { }'),
+    '1:24 Expected something like `<name> = <value>` but found `break`. `for` looks like: for ( <start> ; <value> ; <after> ) <block>');
+  // The end of a line isn't needed in there either
+  shows(`${BASE}${SHOW}set: <name> = <value> <line>\nfor: for <start> ; <value> ; <after> { <code> }`, 'for i = 0; i < 6; i = i + 2 { say i }', ['0', '2', '4']);
+});
+
 test('words can be in any alphabet', () => {
   shows(`${BASE}show: ipakita <value> <line>\nset: <name> は <value> <line>`, 'número は 5\nipakita número', ['5']);
 });

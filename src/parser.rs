@@ -101,6 +101,8 @@ pub struct Parser<'a> {
     spots: &'a [Spot],
     /// Which looks to try for what, as places in language.looks
     statements: Vec<usize>,
+    /// Statements without their ending, for the holes of a `for`
+    shorts: Vec<usize>,
     /// Those that start with a value, like <list> [ <place> ], and the others
     first: Vec<usize>,
     behind: Vec<usize>,
@@ -124,7 +126,8 @@ pub fn parse(language: &Language, spots: &[Spot]) -> Result<Vec<Rc<Node>>, Probl
     };
     let mut parser = Parser {
         language, spots,
-        statements: some(&|look| matches!(look.piece.kind, Kind::Statement | Kind::Top)),
+        statements: some(&|look| matches!(look.piece.kind, Kind::Statement | Kind::Top) && !look.is_short),
+        shorts: some(&|look| look.is_short),
         first: some(&|look| look.piece.kind == Kind::Value && !starts_with_value(look)),
         behind: some(&|look| look.piece.kind == Kind::Value && starts_with_value(look)),
         operators: some(&|look| look.piece.kind == Kind::Operator),
@@ -252,6 +255,26 @@ impl<'a> Parser<'a> {
         found
     }
 
+    /// The statements that fit in a `<start>` or an `<after>`, the longest first
+    fn short(&mut self, at: usize, limit: usize, is_start: bool) -> Vec<(Rc<Node>, usize)> {
+        let mut found: Vec<(Rc<Node>, usize)> = vec![];
+        for i in 0..self.shorts.len() {
+            let look = self.shorts[i];
+            let piece = self.language.looks[look].piece.name;
+            let mut kids = vec![];
+            // A variable that is made after every round is gone again right away
+            if piece == "variable" && !is_start {
+                continue;
+            }
+            if let Some(end) = self.parts(look, 0, at, limit, &mut kids) {
+                found.push((self.make(piece, at, kids), end));
+            }
+        }
+        // When two are as long, the first one of the table stays first
+        found.sort_by_key(|(_, end)| std::cmp::Reverse(*end));
+        found
+    }
+
     /// The `else if`s, the `else` and the `end if`
     fn behind_if(&mut self, at: usize, kids: &mut Kids) -> Option<usize> {
         let (mut at, mut others) = (at, vec![]);
@@ -363,6 +386,13 @@ impl<'a> Parser<'a> {
                 };
                 let (nodes, end) = self.code(at, &stops)?;
                 return go_on(self, Some(Kid::Nodes(nodes.into())), end);
+            }
+            "start" | "after" => {
+                for (node, end) in self.short(at, limit, hole == "start") {
+                    if let Some(done) = go_on(self, Some(Kid::Node(node)), end) {
+                        return Some(done);
+                    }
+                }
             }
             "indented" => {
                 if (self.token(at, limit), self.token(at + 1, limit)) == (&Token::Line, &Token::Indent) {
@@ -587,6 +617,13 @@ impl<'a> Parser<'a> {
 
     // When it doesn't fit
 
+    /// What can be in a `<start>` or an `<after>`, for messages
+    fn short_example(&self) -> String {
+        let looks: Vec<&Look> = self.shorts.iter().map(|&look| &self.language.looks[look]).collect();
+        let best = ["set", "change", "increase"].iter().find_map(|piece| looks.iter().find(|look| look.piece.name == *piece));
+        best.or(looks.first()).map_or("a statement".into(), |look| format!("something like `{}`", look.text))
+    }
+
     fn problem(&mut self) -> Problem {
         if let Some(problem) = self.broken.take() {
             return problem;
@@ -635,6 +672,7 @@ impl<'a> Parser<'a> {
                     "type" => "a type".into(),
                     "line" => "the end of the line".into(),
                     "indented" => "a line below this that is further in".into(),
+                    "start" | "after" => self.short_example(),
                     _ => "a value".into(),
                 }),
             });

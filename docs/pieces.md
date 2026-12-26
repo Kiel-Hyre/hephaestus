@@ -58,12 +58,13 @@ to turn it off. Most pieces can have several looks, each on a line of its own.
 | `constant` | makes a variable that never changes | `constant: always <name> = <value> ;` |
 | `set` | makes a variable the first time, and changes it after that | `set: <name> = <value> <line>` |
 | `change` | gives a variable another value | `change: <name> = <value> ;` |
-| `increase` | adds something to a variable | `increase: <name> += <value> ;` |
-| `decrease` | takes something off a variable | `decrease: <name> -= <value> ;` |
+| `increase` | adds something to a variable. Without a value it adds 1 | `increase: <name> += <value> ;` |
+| `decrease` | takes something off a variable. Without a value it takes off 1 | `decrease: <name> -= <value> ;` |
 | `show` | shows a value, or more of them. Without one it shows an empty line | `show: shout <value> ;` |
 | `ask` | puts what someone types in a variable | `ask: ask <name> ;` |
 | `if` | only does its block when the value is yes | `if: if ( <value> ) <block>` |
 | `while` | repeats as long as the value is yes | `while: while ( <value> ) <block>` |
+| `for` | does the start once, and repeats as long as the value is yes. After every round it does what is in `<after>` | `for: for ( <start> ; <value> ; <after> ) <block>` |
 | `repeat` | repeats a number of times | `repeat: repeat <value> times <block>` |
 | `count to` | counts. The last number is included | `count to: count <name> from <from> to <to> <block>` |
 | `count below` | counts. It stops before the last number | `count below: for <name> in range ( <from> , <to> ) <block>` |

@@ -184,6 +184,9 @@ pub enum Do {
     Show(Vec<Expr>),
     If(Vec<(Expr, Vec<Do>)>, Vec<Do>),
     While(Expr, Vec<Do>),
+    /// Repeats the first part as long as the value is yes, and does the last part
+    /// after every round, also after a `skip`
+    For(Expr, Vec<Do>, Vec<Do>),
     Repeat(Expr, Vec<Do>),
     Count { var: VarId, from: Expr, to: Expr, step: Option<Expr>, has_last: bool, body: Vec<Do> },
     Each { var: VarId, list: Expr, body: Vec<Do> },
@@ -476,7 +479,11 @@ impl Checker<'_> {
             "set" | "change" => self.change(node),
             "increase" | "decrease" => {
                 let Some(var) = self.existing(node.name()) else { return };
-                let right = self.value(node.node("value").unwrap());
+                let right = match node.node("value") {
+                    Some(value) => self.value(value),
+                    None if self.language.is_decimal => Expr { what: What::Decimal(1.0), ty: DECIMAL, place: node.place },
+                    None => Expr { what: What::Whole(1), ty: WHOLE, place: node.place },
+                };
                 let op = if node.kind == "increase" { Op::Plus } else { Op::Minus };
                 let left = Expr { what: What::Var(var), ty: self.vars[var].ty, place: node.name().1 };
                 let sum = self.math(node.place, op, left, right);
@@ -515,6 +522,19 @@ impl Checker<'_> {
             "while" => {
                 let test = self.condition(node.node("value").unwrap());
                 Some(Do::While(test, self.loop_block(node.nodes("block"))))
+            }
+            "for" => {
+                // What it starts with is only there in the loop
+                self.now.scopes.push(HashMap::new());
+                if let Some(start) = node.node("start") {
+                    self.statement(start, out);
+                }
+                let test = self.condition(node.node("value").unwrap());
+                let body = self.loop_block(node.nodes("block"));
+                let mut after = vec![];
+                self.statement(node.node("after").unwrap(), &mut after);
+                self.now.scopes.pop();
+                Some(Do::For(test, body, after))
             }
             "repeat" => {
                 let times = self.whole(node.node("value").unwrap(), "The number of times");
@@ -1070,7 +1090,7 @@ fn always_ends(body: &[Do]) -> bool {
         Do::Return(_) => true,
         Do::If(branches, other) => branches.iter().all(|(_, body)| always_ends(body)) && always_ends(other),
         // A loop that only a `return` can end
-        Do::While(Expr { what: What::Truth(true), .. }, body) => !can_stop(body),
+        Do::While(Expr { what: What::Truth(true), .. }, body) | Do::For(Expr { what: What::Truth(true), .. }, body, _) => !can_stop(body),
         _ => false,
     })
 }
