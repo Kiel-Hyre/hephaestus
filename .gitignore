@@ -2,3 +2,7 @@ target/
 node_modules/
 *.wasm
 !compiler.wasm
+
+# What the examples save when you run them here
+/battles.txt
+/scores.txt

@@ -1,0 +1,101 @@
+#* The last battle of the gods. You fight with them.
+   Run it with:
+   node forge.mjs languages/saga.lang examples/ragnarok.saga --run *#
+RAVEN "fighters";
+
+FATED RUNE STONE = "battles.txt";
+FATED IRON MOST = 100;
+
+DEED hit(Fighter one, Fighter other) <:
+  IRON damage = one.attack(one);
+  DUEL (damage == 0) <:
+    SING("  " + one.name + " misses");
+    GIVE;
+  :>
+  other.hp -= damage;
+  one.done += damage;
+  DUEL (other.isAlive()) <:
+    SING("  " + one.name + " hits " + other.name + " for " + damage + ", " + other.hp + " hp left");
+  :> YIELD <:
+    other.killer = one;
+    SING("  " + one.name + " hits " + other.name + " for " + damage + ", and " + other.name + " falls!");
+  :>
+:>
+
+## Puts who did the most damage first
+DEED sort(Fighter[] all) <:
+  VOYAGE (IRON last = COUNT(all) - 1; last > 0; last--) <:
+    VOYAGE (IRON i = 0; i < last; i++) <:
+      DUEL (all[i].done < all[i + 1].done) <:
+        Fighter kept = all[i];
+        all[i] = all[i + 1];
+        all[i + 1] = kept;
+      :>
+    :>
+  :>
+:>
+
+DEED battleNumber() GIVES IRON <:
+  DUEL (NOT CARVED(STONE)) <: GIVE 1; :>
+  GIVE IRON(REMEMBER(STONE)) + 1;
+:>
+
+VALHALLA <:
+  IRON battle = battleNumber();
+  CARVE battle ON STONE;
+  seed += battle * 1000;
+
+  RUNE name;
+  RUNE choice;
+  SING("RAGNAROK, battle " + battle);
+  SING("What is your name, warrior?");
+  HEAR(name);
+  SING("Take a weapon: 1 is an axe, 2 is a spear, 3 is mead");
+  HEAR(choice);
+
+  Fighter you = BORN Fighter(name, 35);
+  DUEL (choice == "1") <:
+    you.weapon = BORN Weapon("an axe", 6);
+  :> REDUEL (choice == "2") <:
+    you.weapon = BORN Weapon("a spear", 8);
+    you.hp = 25;
+  :> YIELD <:
+    you.weapon = BORN Weapon("mead", 3);
+    you.attack = berserk;
+  :>
+
+  Fighter[] gods = [you, BORN Fighter("Thor", 40, BORN Weapon("Mjolnir", 9)), BORN Fighter("Loki", 20, BORN Weapon("a lie", 4), trick)];
+  Fighter[] monsters = [BORN Fighter("Fenrir", 40, BORN Weapon("teeth", 3), berserk), BORN Fighter("Jormungandr", 50, BORN Weapon("poison", 6))];
+  LOOT BORN Fighter("Hel", 35, BORN Weapon("cold hands", 4)) INTO monsters;
+
+  IRON round = 0;
+  RAGE (round < MOST) <:
+    Fighter god = gods.next();
+    Fighter monster = monsters.next();
+    DUEL (god == VOID OR monster == VOID) <: FLEE; :>
+    round++;
+    SING("Round " + round + ": " + god.name + " with " + god.weapon.name + " against " + monster.name);
+    hit(god, monster);
+    DUEL (NOT monster.isAlive()) <: LEAP; :>
+    hit(monster, god);
+  :>
+
+  SING();
+  DUEL (monsters.next() == VOID) <:
+    SING("The gods win! The world is green again.");
+  :> YIELD <:
+    SING("The monsters win. The sun goes dark.");
+  :>
+
+  Fighter[] all = [];
+  HUNT (Fighter one IN gods) <: LOOT one INTO all; :>
+  HUNT (Fighter one IN monsters) <: LOOT one INTO all; :>
+  sort(all);
+  SING("Who did the most damage:");
+  VOYAGE (IRON i = 0; i < COUNT(all); i++) <:
+    Fighter one = all[i];
+    RUNE end = "still stands";
+    DUEL (one.killer != VOID) <: end = "fell to " + one.killer.name; :>
+    SING("  " + (i + 1) + ". " + one.name + ", " + one.done + ", " + end);
+  :>
+:>

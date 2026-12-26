@@ -1,0 +1,44 @@
+## Who fights in ragnarok.saga, and how
+RAVEN "dice";
+
+CLAN Weapon <:
+  RUNE name = "bare hands";
+  IRON power = 3;
+:>
+
+CLAN Fighter <:
+  RUNE name;
+  IRON hp = 30;
+  Weapon weapon;
+  DEED<IRON>(Fighter) attack = strike;   ## a DEED in a field, so each one can fight in its own way
+  IRON done;
+  Fighter killer = VOID;
+:>
+
+DEED strike(Fighter self) GIVES IRON <:
+  GIVE self.weapon.power + roll(6);
+:>
+
+## Hits twice as hard, but hurts itself too
+DEED berserk(Fighter self) GIVES IRON <:
+  DUEL (self.hp > 2) <: self.hp -= 2; :>
+  GIVE (self.weapon.power + roll(6)) * 2;
+:>
+
+## Only does something when the dice are good
+DEED trick(Fighter self) GIVES IRON <:
+  DUEL (roll(3) == 1) <: GIVE self.weapon.power * 5; :>
+  GIVE 0;
+:>
+
+DEED isAlive(Fighter self) GIVES OATH <:
+  GIVE self.hp > 0;
+:>
+
+## The first one that still stands, or VOID
+DEED next(Fighter[] side) GIVES Fighter <:
+  HUNT (Fighter one IN side) <:
+    DUEL (one.isAlive()) <: GIVE one; :>
+  :>
+  GIVE VOID;
+:>

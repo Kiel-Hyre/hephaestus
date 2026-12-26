@@ -9,7 +9,7 @@ export { assert };
 
 export const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 export const compiler = makeCompiler(readFileSync(new URL('../compiler.wasm', import.meta.url)));
-export const LANGUAGES = Object.fromEntries(['tiny', 'pirate', 'snake', 'robot', 'gamer', 'mythos'].map(name => [name, read(`languages/${name}.lang`)]));
+export const LANGUAGES = Object.fromEntries(['tiny', 'pirate', 'snake', 'robot', 'gamer', 'saga', 'mythos'].map(name => [name, read(`languages/${name}.lang`)]));
 
 export const start = { pirate: body => `set sail {\n${body}\n}` };
 

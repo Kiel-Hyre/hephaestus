@@ -34,7 +34,7 @@ const EXAMPLES = {
   }
 };
 /** These are only for others to import */
-const PARTS = ['armory.myth', 'tools.snake'];
+const PARTS = ['armory.myth', 'dice.saga', 'fighters.saga', 'tools.snake'];
 const NAMES = { myth: 'mythos', gg: 'gamer' };
 
 const importsOf = (names, end) => Object.fromEntries(names.map(name => [name, read(`examples/${name}.${end}`)]));
@@ -50,10 +50,30 @@ test('scores.snake still knows the scores of the time before', () => {
   assert.deepEqual(again.disk, { 'scores.txt': 'Bo:9\nAna:7' });
 });
 
+test('ragnarok.saga goes differently every time, and always ends', () => {
+  const imports = importsOf(['dice', 'fighters'], 'saga');
+  const battles = ['1', '2', '3'].map((weapon, i) => {
+    const disk = i ? { 'battles.txt': String(i) } : {};
+    const { shown, error, disk: after } = run('saga', read('examples/ragnarok.saga'), { answers: ['Sigrid', weapon], imports, disk });
+    assert.equal(error, null);
+    assert.deepEqual([shown[0], after], [`RAGNAROK, battle ${i + 1}`, { 'battles.txt': String(i + 1) }]);
+    // One side is gone, and all six are in the list from most damage to least
+    const end = shown.findIndex(line => /^The (gods|monsters) win/.test(line));
+    const list = shown.slice(end + 2).map(line => /^ {2}\d\. (\w+), (\d+), (still stands|fell to \w+)$/.exec(line));
+    assert.deepEqual(list.map(([, name]) => name).sort(), ['Fenrir', 'Hel', 'Jormungandr', 'Loki', 'Sigrid', 'Thor']);
+    const losers = shown[end].startsWith('The gods') ? ['Fenrir', 'Jormungandr', 'Hel'] : ['Sigrid', 'Thor', 'Loki'];
+    assert.ok(list.every(([, name, , state]) => !losers.includes(name) || state !== 'still stands'), shown.join('\n'));
+    const damage = list.map(([, , done]) => Number(done));
+    assert.deepEqual(damage, [...damage].sort((a, b) => b - a));
+    return shown.slice(3).join('\n');
+  });
+  assert.equal(new Set(battles).size, 3);
+});
+
 test('every example and every language has a test', () => {
   // Compiling and running them can leave other files there, like quest.wasm
   const ends = Object.values(LANGUAGES).map(look => /^file: (\S+)/m.exec(look)[1]);
   const programs = readdirSync(new URL('../examples', import.meta.url)).filter(file => ends.some(end => file.endsWith(end)));
-  assert.deepEqual(programs.sort(), [...Object.keys(EXAMPLES), ...PARTS].sort());
+  assert.deepEqual(programs.sort(), [...Object.keys(EXAMPLES), 'ragnarok.saga', ...PARTS].sort());
   assert.deepEqual(readdirSync(new URL('../languages', import.meta.url)).sort(), Object.keys(LANGUAGES).map(name => `${name}.lang`).sort());
 });

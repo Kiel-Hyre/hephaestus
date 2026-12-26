@@ -1,0 +1,10 @@
+## Dice, for programs that say: RAVEN "dice";
+
+IRON seed = 7;
+
+## The next number always comes from the one before. So with another seed to
+## start with, everything goes differently.
+DEED roll(IRON sides) GIVES IRON <:
+  seed = seed * 48271 % 2147483647;
+  GIVE seed % sides + 1;
+:>

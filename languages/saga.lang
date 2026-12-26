@@ -1,0 +1,90 @@
+# Saga: a language with words from the Norse myths. It has types, classes,
+# functions in a variable, code in several files, and it can use files.
+
+name: Saga
+file: .saga
+numbers: whole and decimal
+
+comment: ##
+long comment: #* *#
+
+# Where a program starts, and how code is held together
+program: VALHALLA <block>
+block: <: <code> :>
+
+# Types. An OATH is KEPT or BROKEN, and VOID is no object at all
+whole type: IRON
+decimal type: AMBER
+text type: RUNE
+truth type: OATH
+yes: KEPT
+no: BROKEN
+none: VOID
+list type: <type> [ ]
+
+# Variables
+variable: <type> <name> = <value> ;
+variable: <type> <name> ;
+constant: FATED <type> <name> = <value> ;
+change: <name> = <value> ;
+increase: <name> += <value> ;
+increase: <name> ++ ;
+decrease: <name> -= <value> ;
+decrease: <name> -- ;
+
+# Showing and asking
+show: SING ( <values> ) ;
+ask: HEAR ( <name> ) ;
+
+# Choices and loops
+if: DUEL ( <value> ) <block>
+else if: REDUEL ( <value> ) <block>
+else: YIELD <block>
+while: RAGE ( <value> ) <block>
+for: VOYAGE ( <start> ; <value> ; <after> ) <block>
+each: HUNT ( <type> <name> IN <list> ) <block>
+stop: FLEE ;
+skip: LEAP ;
+
+# Functions, also in a variable
+function: DEED <name> ( <params> ) GIVES <type> <block>
+function: DEED <name> ( <params> ) <block>
+param: <type> <name>
+return: GIVE <value> ;
+return: GIVE ;
+action: <value> ;
+call: <name> ( <values> )
+call: <value> . <name> ( <values> )
+function type: DEED < <type> > ( <types> )
+function type: DEED ( <types> )
+
+# Classes
+class: CLAN <name> <: <fields> :>
+field: <type> <name> ;
+field: <type> <name> = <value> ;
+new: BORN <name> ( <values> )
+get field: <object> . <name>
+change field: <object> . <name> = <value> ;
+
+# Lists
+list: [ <values> ]
+item: <list> [ <place> ]
+change item: <list> [ <place> ] = <value> ;
+length: COUNT ( <value> )
+add: LOOT <value> INTO <list> ;
+remove: DROP <place> FROM <list> ;
+
+# Odin's ravens bring what is in another file, and the runes in stone stay
+import: RAVEN <file> ;
+exists: CARVED ( <file> )
+read: REMEMBER ( <file> )
+save: CARVE <value> ON <file> ;
+
+# From one type to another
+to whole: IRON ( <value> )
+to decimal: AMBER ( <value> )
+to text: RUNE ( <value> )
+
+and: AND
+or: OR
+not: NOT
