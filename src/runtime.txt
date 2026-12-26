@@ -1501,3 +1501,32 @@ func $exact (param $value f64) (param $line i32) (param $col i32) (result i64)
   local.get $line
   local.get $col
   call $decimal_to_whole
+
+;; An object has its addresses first, so the collector finds them:
+;; [how many: i32] [4 bytes for the collector] [the addresses] [the other fields]
+func $new_object (param $size i32) (param $addresses i32) (result i32) (local $at i32)
+  local.get $size
+  call $new_block
+  local.tee $at
+  local.get $addresses
+  i32.store
+  local.get $addresses
+  if $some
+    local.get $at
+    call $has_addresses
+  end
+  local.get $at
+
+;; An object that is there for sure, or a message with the field that was wanted
+func $there (param $object i32) (param $field i32) (param $line i32) (param $col i32) (result i32)
+  local.get $object
+  i32.eqz
+  if $nothing
+    i32.const NOTHING_THERE
+    local.get $line
+    local.get $col
+    local.get $field
+    call $fail
+    unreachable
+  end
+  local.get $object

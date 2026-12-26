@@ -32,9 +32,21 @@ export function makeCompiler(bytes) {
 
   return {
     /** Compiles a program in the language that `look` describes, which is the text
-     * of a .lang file. For the tests, `way` can be "stressed", which gives memory
-     * back at every chance. */
-    compile: (look, program, way = 'compile') => ask(way, look, program),
+     * of a .lang file. `name` is the one of the program, which others can import.
+     * When it imports other files, `load` gets the name of each
+     * one, like "tools" or "parts/tools", and how files of this language end. It
+     * gives back the text, or undefined.
+     * For the tests, `way` can be "stressed", which gives memory back at every
+     * chance. */
+    compile(look, program, { name = '', load = () => undefined, way = 'compile' } = {}) {
+      const files = new Map();
+      for (;;) {
+        const found = ask(way, look, name, program, ...[...files].flat());
+        const more = found.missing.map(name => [name, load(name, found.language.file)]).filter(([, text]) => text !== undefined);
+        if (!more.length) return { ...found, files };
+        for (const [name, text] of more) files.set(name, text);
+      }
+    },
     /** Only looks for mistakes in the language itself. */
     check: look => ask('check', look),
     /** Every piece that a language can have */
@@ -45,7 +57,8 @@ export function makeCompiler(bytes) {
   };
 }
 
-/** The message of a problem, with the line that it is about. */
+/** The message of a problem, with the line that it is about. It needs the text and
+ * the name of the file that it is in. */
 export function explain({ message, line, col }, source, file) {
   const text = source.replace(/^\ufeff/, '').split(/\r\n?|\n/)[line - 1];
   if (!line || text === undefined) return `${file}: ${message}`;

@@ -1,0 +1,20 @@
+# Functions that any program can use, with: import tools
+
+def split(text, mark):
+    parts = [""]
+    for letter in text:
+        if letter == mark:
+            parts.append("")
+        else:
+            parts[len(parts) - 1] += letter
+    return parts
+
+# goes_first is a function too. It gets two items and says if the first one of
+# them goes in front
+def sort(items, goes_first):
+    for last in range(len(items) - 1, 0, -1):
+        for i in range(0, last):
+            if goes_first(items[i + 1], items[i]):
+                kept = items[i]
+                items[i] = items[i + 1]
+                items[i + 1] = kept

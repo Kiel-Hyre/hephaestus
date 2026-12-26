@@ -29,6 +29,8 @@ to turn it off. Most pieces can have several looks, each on a line of its own.
 | --- | --- | --- |
 | `program` | is where a program starts. Without it, a file runs from top to bottom | `program: set sail <block>` |
 | `function` | makes a function. The type is what it gives back | `function: order <name> ( <params> ) gives <type> <block>` |
+| `class` | makes a type of your own, with things in it | `class: crate <name> { <fields> }` |
+| `import` | uses the functions, classes and variables of another file. The name can have quotes around it | `import: bring <file> ;` |
 
 ## Parts of others
 
@@ -36,6 +38,7 @@ to turn it off. Most pieces can have several looks, each on a line of its own.
 | --- | --- | --- |
 | `block` | holds a few lines together | `block: { <code> }` |
 | `param` | is one parameter of a function | `param: <type> <name>` |
+| `field` | is one thing in a class. It can leave out the type or the value that it starts with | `field: <type> <name> ;` |
 | `else if` | comes behind an `if` | `else if: or if ( <value> ) <block>` |
 | `else` | comes last behind an `if` | `else: or else <block>` |
 | `end if` | ends an `if` with everything behind it, when its blocks don't | `end if: end` |
@@ -49,6 +52,7 @@ to turn it off. Most pieces can have several looks, each on a line of its own.
 | `text type` | is a text | `text type: message` |
 | `truth type` | is yes or no | `truth type: truth` |
 | `list type` | is a list with many values of one type | `list type: <type> [ ]` |
+| `function type` | is a function in a variable. The first type is what it gives back | `function type: order < <type> > ( <types> )` |
 
 ## Statements
 
@@ -58,8 +62,8 @@ to turn it off. Most pieces can have several looks, each on a line of its own.
 | `constant` | makes a variable that never changes | `constant: always <name> = <value> ;` |
 | `set` | makes a variable the first time, and changes it after that | `set: <name> = <value> <line>` |
 | `change` | gives a variable another value | `change: <name> = <value> ;` |
-| `increase` | adds something to a variable. Without a value it adds 1 | `increase: <name> += <value> ;` |
-| `decrease` | takes something off a variable. Without a value it takes off 1 | `decrease: <name> -= <value> ;` |
+| `increase` | adds something to a variable, an item or a field. Without a value it adds 1 | `increase: <name> += <value> ;` |
+| `decrease` | takes something off a variable, an item or a field. Without a value it takes off 1 | `decrease: <name> -= <value> ;` |
 | `show` | shows a value, or more of them. Without one it shows an empty line | `show: shout <value> ;` |
 | `ask` | puts what someone types in a variable | `ask: ask <name> ;` |
 | `if` | only does its block when the value is yes | `if: if ( <value> ) <block>` |
@@ -74,6 +78,8 @@ to turn it off. Most pieces can have several looks, each on a line of its own.
 | `add` | puts a value at the end of a list | `add: stow <value> in <list> ;` |
 | `remove` | takes an item out of a list. The first one is 0 | `remove: drop <place> from <list> ;` |
 | `change item` | gives an item of a list another value | `change item: <list> [ <place> ] = <value> ;` |
+| `change field` | gives a field another value | `change field: <object> . <name> = <value> ;` |
+| `save` | puts a text in a file, in place of what was in there | `save: write <value> to <file> ;` |
 | `return` | ends a function, and can give a value back | `return: give <value> ;` |
 | `action` | calls a function, and does nothing with what it gives back | `action: <value> ;` |
 
@@ -83,11 +89,16 @@ to turn it off. Most pieces can have several looks, each on a line of its own.
 | --- | --- | --- |
 | `yes` | is a truth that is so | `yes: aye` |
 | `no` | is a truth that isn't so | `no: nay` |
-| `call` | calls a function. A `<value>` in it becomes the first parameter | `call: <name> ( <values> )` |
+| `none` | is no object at all, for a variable or a field that has none yet | `none: nothing` |
+| `call` | calls a function. A `<value>` in it becomes the first parameter. With the name of a class it makes an object | `call: <name> ( <values> )` |
+| `new` | makes an object of a class. The values are for its fields, and those without one start as the class says | `new: build <name> ( <values> )` |
+| `get field` | is what is in a field of an object | `get field: <object> . <name>` |
 | `list` | is a list with these items | `list: [ <values> ]` |
 | `item` | is an item of a list, or a character of a text. The first one is 0 | `item: <list> [ <place> ]` |
 | `length` | is how many items or characters there are | `length: size of <value>` |
 | `answer` | is the text that someone types | `answer: listen ( )` |
+| `read` | is the text that is in a file | `read: contents of <file>` |
+| `exists` | says if a file is there | `exists: there is <file>` |
 | `to whole` | turns a text or a decimal into a whole number | `to whole: whole ( <value> )` |
 | `to decimal` | turns a text or a whole number into a decimal | `to decimal: decimal ( <value> )` |
 | `to text` | turns any value into a text | `to text: text ( <value> )` |

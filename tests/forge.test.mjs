@@ -1,6 +1,6 @@
 // The forge command, in a folder of its own
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { after, before } from 'node:test';
@@ -54,6 +54,21 @@ test('a program can ask for answers', () => {
   const none = node([FORGE, 'snake.lang', 'ask.snake', '--run']);
   assert.deepEqual([none.status, /nobody is there/.test(none.wrong)], [1, true]);
   assert.ok(!existsSync(path.join(folder, 'ask.wasm')));
+});
+
+test('imports and files are looked for next to the program, and where it runs', () => {
+  write('snake.lang', read('languages/snake.lang'));
+  mkdirSync(path.join(folder, 'game/parts'), { recursive: true });
+  write('game/main.snake', 'import "parts/tools"\nsave("note.txt", hello())\nprint(read("note.txt"))\nprint(1 / nothing())');
+  write('game/parts/tools.snake', 'def hello():\n    return "hi"\ndef nothing():\n    return 0');
+  const { out, wrong } = forge('snake.lang', 'game/main.snake', '--run');
+  assert.equal(out, 'hi');
+  assert.match(wrong, /^game.main\.snake:4:9 Can't divide by zero/);
+  assert.equal(readFileSync(path.join(folder, 'note.txt'), 'utf8'), 'hi');
+  assert.equal(forge('snake.lang', '--pack').status, 0);
+  assert.equal(node(['snake.mjs', 'game/main.snake', '--run']).out, 'hi');
+  write('game/parts/tools.snake', 'def hello():\n    return x\ndef nothing():\n    return 0');
+  assert.match(forge('snake.lang', 'game/main.snake', '--run').wrong, /^game.parts.tools\.snake:2:12 There is no variable `x`\n\n {2}2 \|     return x/);
 });
 
 test('--pieces shows all of them', () => {

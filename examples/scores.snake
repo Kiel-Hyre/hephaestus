@@ -1,0 +1,33 @@
+# Keeps scores in a file, so the next time you run it they are still there:
+# node forge.mjs languages/snake.lang examples/scores.snake --run
+import tools
+
+FILE = "scores.txt"
+
+class Player:
+    name = "?"
+    score = 0
+
+def line(player):
+    return player.name + ":" + player.score
+
+def has_more(one, other):
+    return one.score > other.score
+
+players = []
+if exists(FILE):
+    for text in split(read(FILE), "\n"):
+        parts = split(text, ":")
+        players.append(Player(parts[0], int(parts[1])))
+
+name = input("Who played? ")
+players.append(Player(name, int(input("What was the score? "))))
+sort(players, has_more)
+
+text = ""
+for player in players:
+    print(player.name, "has", player.score)
+    if text != "":
+        text += "\n"
+    text += player.line()
+save(FILE, text)

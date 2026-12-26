@@ -1,5 +1,5 @@
 import { readdirSync } from 'node:fs';
-import { assert, LANGUAGES, read, shows, test } from './tools.mjs';
+import { assert, LANGUAGES, read, run, shows, test } from './tools.mjs';
 
 const EXAMPLES = {
   'hello.tiny': { lines: ['Hello from my own language!', '2', '4', '8', '16', '32', '64', '128', '256', '512', '1024'] },
@@ -21,16 +21,36 @@ const EXAMPLES = {
   'boss.gg': { lines: ['Boss has 25 hp left', 'GG, boss is down'] },
   'heroes.myth': {
     lines: ['Perseus starts with 6', 'Atalanta wins with 24', 'Icarus flew too close to the sun', 'Total: 37.5']
+  },
+  'quest.myth': {
+    imports: ['armory'],
+    lines: ['Ajax hits with an axe, Hydra has 80 hp left', 'Ajax hits with an axe, Hydra has 20 hp left', 'Hydra hits with fists, Ajax has 95 hp left',
+      'Ajax is now friends with Hydra']
+  },
+  'scores.snake': {
+    imports: ['tools'],
+    answers: ['Ana', '7'],
+    lines: ['Who played? ', 'What was the score? ', 'Ana has 7']
   }
 };
+/** These are only for others to import */
+const PARTS = ['armory.myth', 'tools.snake'];
 const NAMES = { myth: 'mythos', gg: 'gamer' };
 
-for (const [file, { lines, answers }] of Object.entries(EXAMPLES)) {
+const importsOf = (names, end) => Object.fromEntries(names.map(name => [name, read(`examples/${name}.${end}`)]));
+
+for (const [file, { lines, answers, imports = [] }] of Object.entries(EXAMPLES)) {
   const end = file.split('.')[1];
-  test(`${file} shows what it should`, () => shows(NAMES[end] ?? end, read(`examples/${file}`), lines, answers));
+  test(`${file} shows what it should`, () => shows(NAMES[end] ?? end, read(`examples/${file}`), lines, { answers, imports: importsOf(imports, end) }));
 }
 
+test('scores.snake still knows the scores of the time before', () => {
+  const again = run('snake', read('examples/scores.snake'), { answers: ['Bo', '9'], imports: importsOf(['tools'], 'snake'), disk: { 'scores.txt': 'Ana:7' } });
+  assert.deepEqual(again.shown.slice(2), ['Bo has 9', 'Ana has 7']);
+  assert.deepEqual(again.disk, { 'scores.txt': 'Bo:9\nAna:7' });
+});
+
 test('every example and every language has a test', () => {
-  assert.deepEqual(readdirSync(new URL('../examples', import.meta.url)).sort(), Object.keys(EXAMPLES).sort());
+  assert.deepEqual(readdirSync(new URL('../examples', import.meta.url)).sort(), [...Object.keys(EXAMPLES), ...PARTS].sort());
   assert.deepEqual(readdirSync(new URL('../languages', import.meta.url)).sort(), Object.keys(LANGUAGES).map(name => `${name}.lang`).sort());
 });

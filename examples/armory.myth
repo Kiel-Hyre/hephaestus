@@ -1,0 +1,13 @@
+?? What quest.myth needs from another file
+CHEST Weapon |<|
+  SONG name = "fists";
+  GOLD power = 5;
+|>|
+
+QUEST swing(Weapon weapon) REWARD GOLD |<|
+  BESTOW weapon.power;
+|>|
+
+QUEST smash(Weapon weapon) REWARD GOLD |<|
+  BESTOW weapon.power * 3;
+|>|

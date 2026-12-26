@@ -72,6 +72,23 @@ impl Node {
         match self.kid("name") { Some(Kid::Name(name, place)) => (name, *place), _ => unreachable!("{}", self.kind) }
     }
 
+    /// The name of the file of an import
+    pub fn file(&self) -> (&Name, Place) {
+        match self.kid("file") { Some(Kid::Name(name, place)) => (name, *place), _ => unreachable!("{}", self.kind) }
+    }
+
+    /// Where one of these kinds is in here, when there is one
+    pub fn find(&self, kinds: &[&str]) -> Option<Place> {
+        if kinds.contains(&self.kind) {
+            return Some(self.place);
+        }
+        self.kids.iter().find_map(|(_, kid)| match kid {
+            Kid::Node(node) => node.find(kinds),
+            Kid::Nodes(nodes) => nodes.iter().find_map(|node| node.find(kinds)),
+            Kid::Name(..) => None,
+        })
+    }
+
     /// How many nodes there are in here
     pub fn count(&self) -> usize {
         1 + self.kids.iter().map(|(_, kid)| match kid {
@@ -361,7 +378,14 @@ impl<'a> Parser<'a> {
             }
             "name" => {
                 if let Token::Name(name) = self.token(at, limit) {
-                    return go_on(self, Some(Kid::Name(name.clone(), self.place(at))), at + 1);
+                    let done = go_on(self, Some(Kid::Name(name.clone(), self.place(at))), at + 1);
+                    if done.is_some() || !["increase", "decrease"].contains(&own.piece.name) {
+                        return done;
+                    }
+                    // Those also work for `ship.gold` and `list[0]`
+                    let (node, end) = self.value(at, CHAIN, limit)?;
+                    let can_change = ["item", "get field"].contains(&node.kind);
+                    return if can_change { go_on(self, Some(Kid::Node(node)), end) } else { None };
                 }
             }
             "type" => {
@@ -369,8 +393,18 @@ impl<'a> Parser<'a> {
                     return go_on(self, Some(Kid::Node(node)), end);
                 }
             }
-            "params" | "values" => {
+            "params" | "values" | "types" => {
                 let (nodes, end) = self.several(hole, at, limit);
+                return go_on(self, Some(Kid::Nodes(nodes.into())), end);
+            }
+            // The name of a file has to be known before the program runs
+            "file" if own.piece.name == "import" => {
+                if let Some((name, end)) = self.file_name(at, limit) {
+                    return go_on(self, Some(Kid::Name(name, self.place(at))), end);
+                }
+            }
+            "fields" => {
+                let (nodes, end) = self.fields(at, limit)?;
                 return go_on(self, Some(Kid::Nodes(nodes.into())), end);
             }
             "block" => {
@@ -452,7 +486,11 @@ impl<'a> Parser<'a> {
         let (mut nodes, mut end) = (vec![], at);
         let mut next = at;
         loop {
-            let found = if hole == "params" { self.param(next, limit) } else { self.value(next, FULL, limit) };
+            let found = match hole {
+                "params" => self.param(next, limit),
+                "types" => self.a_type(next, limit),
+                _ => self.value(next, FULL, limit),
+            };
             let Some((node, after)) = found else { return (nodes, end) };
             nodes.push(node);
             end = after;
@@ -460,6 +498,46 @@ impl<'a> Parser<'a> {
                 return (nodes, end);
             }
             next = end + 1;
+        }
+    }
+
+    /// The things in a class. They end where nothing fits any more, or where the
+    /// lines are less far in.
+    fn fields(&mut self, at: usize, limit: usize) -> Option<(Vec<Rc<Node>>, usize)> {
+        let is_indented = (self.token(at, limit), self.token(at + 1, limit)) == (&Token::Line, &Token::Indent);
+        let (mut nodes, mut at) = (vec![], if is_indented { at + 2 } else { at });
+        loop {
+            at = self.skip_lines(at);
+            if is_indented && *self.token(at, limit) == Token::Dedent {
+                return Some((nodes, at + 1));
+            }
+            match self.one_of("field", at) {
+                Some((node, end)) if end > at => {
+                    nodes.push(node);
+                    at = end;
+                }
+                _ if is_indented => return None,
+                _ => return Some((nodes, at)),
+            }
+        }
+    }
+
+    /// tools, "tools", parts.tools or "parts/tools"
+    fn file_name(&self, at: usize, limit: usize) -> Option<(Name, usize)> {
+        match self.token(at, limit) {
+            Token::Text(name) => Some((name.clone(), at + 1)),
+            Token::Name(name) => {
+                let (mut name, mut at) = (name.to_string(), at + 1);
+                while let (Token::Sign(sign), Token::Name(next)) = (self.token(at, limit), self.token(at + 1, limit)) {
+                    if &**sign != "." {
+                        break;
+                    }
+                    name += &format!("/{next}");
+                    at += 2;
+                }
+                Some((name.into(), at))
+            }
+            _ => None,
         }
     }
 
@@ -490,12 +568,17 @@ impl<'a> Parser<'a> {
                     }
                 }
             }
+            // Any other name can be a class
+            if let (Token::Name(name), true, true) = (to.token(at, limit), best.is_none(), language.has("class")) {
+                let name = Kid::Name(name.clone(), to.place(at));
+                best = Some((to.make("class type", at, vec![("name", name)]), at + 1));
+            }
             let (mut node, mut end) = best?;
-            while let Some((kids, after)) = types.iter().filter(|look| is_behind(look)).find_map(|&look| {
+            while let Some((kind, kids, after)) = types.iter().filter(|look| is_behind(look)).find_map(|&look| {
                 let mut kids = vec![("type", Kid::Node(node.clone()))];
-                to.parts(look, 1, end, limit, &mut kids).map(|end| (kids, end))
+                to.parts(look, 1, end, limit, &mut kids).map(|end| (language.looks[look].piece.name, kids, end))
             }) {
-                node = to.make("list type", at, kids);
+                node = to.make(kind, at, kids);
                 end = after;
                 if to.broken.is_some() {
                     return None;
@@ -673,6 +756,9 @@ impl<'a> Parser<'a> {
                     "line" => "the end of the line".into(),
                     "indented" => "a line below this that is further in".into(),
                     "start" | "after" => self.short_example(),
+                    "file" if self.wanted.iter().any(|(own, look)| own == wanted && look.is_some_and(|look| language.looks[look].piece.name == "import")) => {
+                        "the name of a file".into()
+                    }
                     _ => "a value".into(),
                 }),
             });

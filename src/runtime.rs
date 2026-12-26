@@ -5,6 +5,7 @@
 //! How values are kept in memory:
 //!   text  [byte length: i32] [UTF-8 bytes]
 //!   list  see $new_list
+//!   object  see $new_object
 //! A value of these types is the address of that block. Address 0 holds a zero,
 //! so it reads as an empty text.
 //!
@@ -16,11 +17,14 @@ use crate::wasm::{Arg, Function, Import, Instruction, Name, Wasm};
 
 const SOURCE: &str = include_str!("runtime.txt");
 
-/// What the program needs from outside, see tool.mjs
-const IMPORTS: [&str; 4] = [
+/// What the program needs from outside, see runner.mjs
+const IMPORTS: [&str; 7] = [
     "show (param $text i32)",
     "ask (result i32)",
     "pow (param $a f64) (param $b f64) (result f64)",
+    "read (param $file i32) (param $line i32) (param $col i32) (result i32)",
+    "exists (param $file i32) (param $line i32) (param $col i32) (result i32)",
+    "save (param $file i32) (param $text i32) (param $line i32) (param $col i32)",
     "fail (param $code i32) (param $line i32) (param $col i32) (param $text i32)",
 ];
 
@@ -38,12 +42,14 @@ pub const ROOTS_SIZE: u32 = 1 << 20;
 /// Bytes to hand out before looking for unused ones
 pub const COLLECT_EVERY: u32 = 1 << 20;
 
-/// Reasons for calling $fail. tool.mjs has the message for each one.
+/// A line and its file go outside as one number, see runner.mjs
+pub const FILE_STEP: u32 = 1 << 20;
+/// Reasons for calling $fail. runner.mjs has the message for each one.
 pub const STEP_TOO_SMALL: u32 = 10;
-const FAILURES: [(&str, u32); 14] = [
+const FAILURES: [(&str, u32); 15] = [
     ("DIVIDE_BY_ZERO", 1), ("OUT_OF_RANGE", 2), ("OUT_OF_MEMORY", 5), ("NEGATIVE_POWER", 6), ("NOT_WHOLE", 7), ("NOT_DECIMAL", 8),
     ("NOT_TRUTH", 9), ("STEP_TOO_SMALL", STEP_TOO_SMALL), ("TOO_BIG", 11), ("WHOLE_OVERFLOW", 12), ("DECIMAL_OVERFLOW", 13),
-    ("NO_ANSWER", 14), ("TOO_DEEP", 15), ("NOT_WHOLE_ENOUGH", 16),
+    ("NO_ANSWER", 14), ("TOO_DEEP", 15), ("NOT_WHOLE_ENOUGH", 16), ("NOTHING_THERE", 17),
 ];
 
 /// How to make a program

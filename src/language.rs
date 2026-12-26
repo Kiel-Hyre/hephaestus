@@ -9,9 +9,10 @@ use crate::pieces::{self, Kind, Piece, PIECES};
 use crate::text::closest;
 use crate::wasm::Name;
 
-/// A place in a file. Line 0 is for none.
-#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Debug)]
-pub struct Place { pub line: u32, pub col: u32 }
+/// A place in a file. Line 0 is for none. File 0 is the program itself, and the
+/// others are those that it imports.
+#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub struct Place { pub file: u32, pub line: u32, pub col: u32 }
 
 /// Something wrong in a file, for people to read.
 #[derive(Clone, Debug, PartialEq)]
@@ -111,7 +112,7 @@ impl Language {
                 continue;
             }
             let start = line.chars().take_while(|c| c.is_whitespace()).count() as u32;
-            let place = Place { line: i as u32 + 1, col: start + 1 };
+            let place = Place { file: 0, line: i as u32 + 1, col: start + 1 };
             let Some((name, looks)) = text.split_once(':') else {
                 return Err(Problem::new(place, "Write the name of a piece, a `:` and how it looks, like: show: print <value> ;"));
             };
@@ -122,7 +123,7 @@ impl Language {
             };
             let behind = line.chars().position(|c| c == ':').unwrap() + 1;
             let spaces = line.chars().skip(behind).take_while(|c| c.is_whitespace()).count();
-            let place = Place { line: place.line, col: (behind + spaces) as u32 + 1 };
+            let place = Place { col: (behind + spaces) as u32 + 1, ..place };
             given.insert(piece.name);
             language.add(piece, looks.trim(), place)?;
         }
@@ -218,6 +219,7 @@ impl Language {
     /// Do the pieces fit together?
     fn check(&self) -> Result<(), Problem> {
         let mut known: HashMap<Vec<Part>, &'static str> = HashMap::new();
+        let has_indents = self.looks.iter().any(|look| look.has("indented"));
         for look in &self.looks {
             let piece = look.piece.name;
             let problem = |message: String| Err(Problem::new(look.place, message));
@@ -229,7 +231,13 @@ impl Language {
                     Part::Hole("params") if !self.has("param") => {
                         return problem("To use <params>, also say how one looks, like: param: <name>".into());
                     }
-                    Part::Hole("type") if piece != "list type" && !self.looks.iter().any(|look| look.piece.kind == Kind::Type && !look.has("type")) => {
+                    Part::Hole("fields") if !self.has("field") => {
+                        return problem("To use <fields>, also say how one looks, like: field: <type> <name> ;".into());
+                    }
+                    Part::Hole("fields") if look.literals(i + 1).is_empty() && !has_indents => {
+                        return problem("Nothing says where these <fields> end. Put a word or a sign behind them".into());
+                    }
+                    Part::Hole("type" | "types") if !["list type", "function type"].contains(&piece) && !self.has("class") && !self.looks.iter().any(|look| look.piece.kind == Kind::Type && !look.has("type")) => {
                         return problem("To use <type>, also give a type its name, like: text type: string".into());
                     }
                     // An `if` ends where its `else` or `end if` starts
@@ -258,7 +266,8 @@ impl Language {
         if let (Some(look), false) = (self.looks_of("for").next(), self.looks.iter().any(|look| pieces::is_short(look.piece) && look.piece.name != "action")) {
             return Err(Problem::new(look.place, "With `for`, your language also needs a way to change a variable, like: set: <name> = <value> <line>"));
         }
-        for (piece, first) in [("else if", "if"), ("else", "if"), ("end if", "if"), ("yes", "no"), ("no", "yes")] {
+        for (piece, first) in [("else if", "if"), ("else", "if"), ("end if", "if"), ("yes", "no"), ("no", "yes"),
+            ("field", "class"), ("new", "class"), ("get field", "class"), ("change field", "class"), ("none", "class")] {
             if let (Some(look), false) = (self.looks_of(piece).next(), self.has(first)) {
                 return Err(Problem::new(look.place, format!("With `{piece}`, your language needs `{first}` too")));
             }
@@ -285,7 +294,7 @@ impl Language {
                     Part::Sign(sign) => if !self.signs.contains(sign) { self.signs.push(sign.clone()) },
                     Part::Hole("line") => self.has_lines = true,
                     Part::Hole("indented") => self.has_indents = true,
-                    Part::Hole("code") => {
+                    Part::Hole("code" | "fields") => {
                         self.closers.extend(look.parts.get(i + 1).cloned());
                         opens_code.extend(look.parts[..i].last().cloned());
                     }
@@ -392,17 +401,17 @@ fn read_look(piece: &'static Piece, text: &str, place: Place) -> Result<Look, Pr
         return problem(format!("`{}` can only have code in one place", piece.name));
     }
     let is_plain = |part: &Part| !matches!(part, Part::Hole(_));
-    let is_open = |part: &Part| matches!(part, Part::Hole(hole) if pieces::is_value(hole) || ["values", "params", "start", "after"].contains(hole));
+    let is_open = |part: &Part| matches!(part, Part::Hole(hole) if pieces::is_value(hole) || ["values", "params", "start", "after", "fields", "types"].contains(hole));
     if parts.windows(2).any(|pair| is_open(&pair[0]) && is_open(&pair[1])) {
         return problem("Put a word or a sign between these two, or nobody can tell where the first one ends".into());
     }
-    let can_be_bare = ["action", "param", "block"].contains(&piece.name);
+    let can_be_bare = ["action", "param", "field", "block"].contains(&piece.name);
     if !can_be_bare && !parts.iter().any(is_plain) && !(piece.name == "variable" && has("type")) {
         return problem(format!("`{}` needs a word or a sign, like: {}", piece.name, piece.example));
     }
     match piece.name {
-        "variable" if !has("type") && !has("value") => {
-            return problem("`variable` needs a <type> or a <value>, or nobody knows what it can hold".into());
+        "variable" | "field" if !has("type") && !has("value") => {
+            return problem(format!("`{}` needs a <type> or a <value>, or nobody knows what it can hold", piece.name));
         }
         "between" if parts.len() != 1 || !is_plain(&parts[0]) => return problem("`between` is one word or sign, like: ,".into()),
         _ => {}

@@ -2,6 +2,7 @@
 import { readFileSync, readSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { explain } from './compiler.mjs';
+import { Folder } from './folder.mjs';
 import { ProgramError, runProgram } from './runner.mjs';
 
 const say = message => {
@@ -52,10 +53,17 @@ export function work(compiler, look, file, { run = false, wat = false } = {}) {
       return say(`Can't read ${file}: ${error.code === 'ENOENT' ? 'there is no such file' : error.message}`);
     }
   }
-  const { language, problems, steps, wat: text, wasm } = file ? compiler.compile(look.source, source) : compiler.check(look.source);
+  // What it imports has to be in the same folder, or below it
+  const load = (name, end) => {
+    const near = new Folder(path.dirname(file));
+    return near.exists(name + end) ? near.read(name + end) : undefined;
+  };
+  const { language, problems, steps, wat: text, wasm, files, imports } = file ? compiler.compile(look.source, source, { name: path.parse(file).name, load }) : compiler.check(look.source);
+  const explainIn = (problem, name) => (name
+    ? explain(problem, files.get(name), path.join(path.dirname(file), name + language.file))
+    : explain(problem, source, file));
   for (const problem of problems) {
-    const place = problem.file === 'language' ? look : { source, file };
-    say(explain(problem, place.source, place.file));
+    say(problem.file === 'language' ? explain(problem, look.source, look.file) : explainIn(problem, problem.import));
   }
   if (problems.length) return 1;
   if (wat) console.log(text);
@@ -72,10 +80,10 @@ export function work(compiler, look, file, { run = false, wat = false } = {}) {
     return 0;
   }
   try {
-    runProgram(wasm, { show: line => console.log(line), ask: makeReader() });
+    runProgram(wasm, { show: line => console.log(line), ask: makeReader(), folder: new Folder('.') });
   } catch (error) {
     if (!(error instanceof ProgramError)) throw error;
-    return say(explain(error, source, file));
+    return say(explainIn(error, imports[error.file - 1]));
   }
   return 0;
 }

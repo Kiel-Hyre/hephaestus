@@ -32,6 +32,18 @@ return: return <line>
 action: <value> <line>
 call: <name> ( <values> )
 
+class: class <name> : <fields>
+field: <name> = <value> <line>
+none: None
+get field: <object> . <name>
+change field: <object> . <name> = <value> <line>
+call: <value> . <name> ( <values> )
+
+import: import <file> <line>
+read: read ( <file> )
+exists: exists ( <file> )
+save: save ( <file> , <value> ) <line>
+
 yes: True
 no: False
 list: [ <values> ]

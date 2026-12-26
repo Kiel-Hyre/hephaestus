@@ -54,8 +54,12 @@ pub const PIECES: &[Piece] = &[
     piece("function", Top, "makes a function. The type is what it gives back", &["name", "block"], &["params", "type"],
         "order <name> ( <params> ) gives <type> <block>"),
 
+    piece("class", Top, "makes a type of your own, with things in it", &["name", "fields"], &[], "crate <name> { <fields> }"),
+    piece("import", Top, "uses the functions, classes and variables of another file. The name can have quotes around it", &["file"], &[], "bring <file> ;"),
+
     piece("block", Part, "holds a few lines together", &["code"], &[], "{ <code> }"),
     piece("param", Part, "is one parameter of a function", &["name"], &["type"], "<type> <name>"),
+    piece("field", Part, "is one thing in a class. It can leave out the type or the value that it starts with", &["name"], &["type", "value"], "<type> <name> ;"),
     piece("else if", Part, "comes behind an `if`", &["value", "block"], &[], "or if ( <value> ) <block>"),
     piece("else", Part, "comes last behind an `if`", &["block"], &[], "or else <block>"),
     piece("end if", Part, "ends an `if` with everything behind it, when its blocks don't", &[], &[], "end"),
@@ -65,13 +69,14 @@ pub const PIECES: &[Piece] = &[
     piece("text type", Type, "is a text", &[], &[], "message"),
     piece("truth type", Type, "is yes or no", &[], &[], "truth"),
     piece("list type", Type, "is a list with many values of one type", &["type"], &[], "<type> [ ]"),
+    piece("function type", Type, "is a function in a variable. The first type is what it gives back", &[], &["type", "types"], "order < <type> > ( <types> )"),
 
     piece("variable", Statement, "makes a variable. It can leave out the type or the value", &["name"], &["type", "value"], "<type> <name> = <value> ;"),
     piece("constant", Statement, "makes a variable that never changes", &["name", "value"], &["type"], "always <name> = <value> ;"),
     piece("set", Statement, "makes a variable the first time, and changes it after that", &["name", "value"], &[], "<name> = <value> <line>"),
     piece("change", Statement, "gives a variable another value", &["name", "value"], &[], "<name> = <value> ;"),
-    piece("increase", Statement, "adds something to a variable. Without a value it adds 1", &["name"], &["value"], "<name> += <value> ;"),
-    piece("decrease", Statement, "takes something off a variable. Without a value it takes off 1", &["name"], &["value"], "<name> -= <value> ;"),
+    piece("increase", Statement, "adds something to a variable, an item or a field. Without a value it adds 1", &["name"], &["value"], "<name> += <value> ;"),
+    piece("decrease", Statement, "takes something off a variable, an item or a field. Without a value it takes off 1", &["name"], &["value"], "<name> -= <value> ;"),
     piece("show", Statement, "shows a value, or more of them. Without one it shows an empty line", &[], &["value", "values"], "shout <value> ;"),
     piece("ask", Statement, "puts what someone types in a variable", &["name"], &[], "ask <name> ;"),
     piece("if", Statement, "only does its block when the value is yes", &["value", "block"], &[], "if ( <value> ) <block>"),
@@ -89,16 +94,24 @@ pub const PIECES: &[Piece] = &[
     piece("add", Statement, "puts a value at the end of a list", &["value", "list"], &[], "stow <value> in <list> ;"),
     piece("remove", Statement, "takes an item out of a list. The first one is 0", &["place", "list"], &[], "drop <place> from <list> ;"),
     piece("change item", Statement, "gives an item of a list another value", &["list", "place", "value"], &[], "<list> [ <place> ] = <value> ;"),
+    piece("change field", Statement, "gives a field another value", &["object", "name", "value"], &[], "<object> . <name> = <value> ;"),
+    piece("save", Statement, "puts a text in a file, in place of what was in there", &["value", "file"], &[], "write <value> to <file> ;"),
     piece("return", Statement, "ends a function, and can give a value back", &[], &["value"], "give <value> ;"),
     piece("action", Statement, "calls a function, and does nothing with what it gives back", &["value"], &[], "<value> ;"),
 
     piece("yes", Value, "is a truth that is so", &[], &[], "aye"),
     piece("no", Value, "is a truth that isn't so", &[], &[], "nay"),
-    piece("call", Value, "calls a function. A `<value>` in it becomes the first parameter", &["name"], &["values", "value"], "<name> ( <values> )"),
+    piece("none", Value, "is no object at all, for a variable or a field that has none yet", &[], &[], "nothing"),
+    piece("call", Value, "calls a function. A `<value>` in it becomes the first parameter. With the name of a class it makes an object", &["name"], &["values", "value"], "<name> ( <values> )"),
+    piece("new", Value, "makes an object of a class. The values are for its fields, and those without one start as the class says", &["name"], &["values"],
+        "build <name> ( <values> )"),
+    piece("get field", Value, "is what is in a field of an object", &["object", "name"], &[], "<object> . <name>"),
     piece("list", Value, "is a list with these items", &["values"], &[], "[ <values> ]"),
     piece("item", Value, "is an item of a list, or a character of a text. The first one is 0", &["list", "place"], &[], "<list> [ <place> ]"),
     piece("length", Value, "is how many items or characters there are", &["value"], &[], "size of <value>"),
     piece("answer", Value, "is the text that someone types", &[], &["value"], "listen ( )"),
+    piece("read", Value, "is the text that is in a file", &["file"], &[], "contents of <file>"),
+    piece("exists", Value, "says if a file is there", &["file"], &[], "there is <file>"),
     piece("to whole", Value, "turns a text or a decimal into a whole number", &["value"], &[], "whole ( <value> )"),
     piece("to decimal", Value, "turns a text or a whole number into a decimal", &["value"], &[], "decimal ( <value> )"),
     piece("to text", Value, "turns any value into a text", &["value"], &[], "text ( <value> )"),
@@ -137,13 +150,13 @@ pub fn find(name: &str) -> Option<&'static Piece> {
 
 /// Holes with a value in them, which can be anything from 1 to a whole sum
 pub fn is_value(hole: &str) -> bool {
-    ["value", "from", "to", "step", "list", "place"].contains(&hole)
+    ["value", "from", "to", "step", "list", "place", "object", "file"].contains(&hole)
 }
 
 /// What can be in `<start>` and `<after>` of a `for`: one statement, without the
 /// `;` or the end of the line that is behind it anywhere else
 pub fn is_short(piece: &Piece) -> bool {
-    ["variable", "set", "change", "increase", "decrease", "add", "remove", "change item", "action"].contains(&piece.name)
+    ["variable", "set", "change", "increase", "decrease", "add", "remove", "change item", "change field", "action"].contains(&piece.name)
 }
 
 /// Holes for a few lines of code. They can stand in for each other: a block that

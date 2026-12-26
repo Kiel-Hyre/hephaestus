@@ -1,6 +1,7 @@
 # A part of Mythos, the language that this compiler comes from. The real one has
 # more: https://github.com/Kiel-Hyre/automata-mythos
-# Here the [] is behind the type, like GOLD[] hoard, and not behind the name.
+# Here the [] is behind the type, like GOLD[] hoard, and not behind the name. And
+# all files share their names, so two of them can't both have a QUEST hit.
 
 name: Mythos
 file: .myth
@@ -42,6 +43,14 @@ each: HERMES ( <type> <name> IN <list> ) <block>
 stop: STOP ;
 skip: SKIP ;
 
+import: SUMMON <file> ;
+class: CHEST <name> |<| <fields> |>|
+field: <type> <name> ;
+field: <type> <name> = <value> ;
+none: NONE
+get field: <object> . <name>
+change field: <object> . <name> = <value> ;
+
 function: QUEST <name> ( <params> ) REWARD <type> <block>
 function: QUEST <name> ( <params> ) <block>
 param: <type> <name>
@@ -49,6 +58,9 @@ return: BESTOW <value> ;
 return: BESTOW ;
 action: <value> ;
 call: <name> ( <values> )
+call: <value> . <name> ( <values> )
+function type: QUEST < <type> >
+function type: QUEST
 
 list: { <values> }
 item: <list> [ <place> ]

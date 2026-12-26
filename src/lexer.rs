@@ -31,6 +31,7 @@ pub struct Spot {
 
 struct Lexer<'a> {
     language: &'a Language,
+    file: u32,
     letters: Vec<char>,
     at: usize,
     line: u32,
@@ -40,16 +41,22 @@ struct Lexer<'a> {
     indents: Vec<String>,
 }
 
-pub fn cut(language: &Language, source: &str) -> Result<Vec<Spot>, Problem> {
+/// More lines than this don't fit in the messages of a running program
+const MAX_LINES: u32 = 1_000_000;
+
+pub fn cut(language: &Language, source: &str, file: u32) -> Result<Vec<Spot>, Problem> {
     let source = source.trim_start_matches('\u{feff}').replace("\r\n", "\n").replace('\r', "\n");
-    let mut lexer = Lexer { language, letters: source.chars().collect(), at: 0, line: 1, col: 1, spots: vec![], indents: vec![String::new()] };
+    let mut lexer = Lexer { language, file, letters: source.chars().collect(), at: 0, line: 1, col: 1, spots: vec![], indents: vec![String::new()] };
     lexer.cut()?;
+    if lexer.line > MAX_LINES {
+        return Err(Problem::new(Place { file, ..Place::default() }, "This file is too long"));
+    }
     Ok(lexer.spots)
 }
 
 impl Lexer<'_> {
     fn place(&self) -> Place {
-        Place { line: self.line, col: self.col }
+        Place { file: self.file, line: self.line, col: self.col }
     }
 
     fn step(&mut self, count: usize) {

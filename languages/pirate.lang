@@ -46,6 +46,21 @@ return: give up ;
 action: <value> ;
 call: <name> ( <values> )
 
+class: crate <name> { <fields> }
+field: <type> <name> ;
+field: <type> <name> = <value> ;
+none: nobody
+get field: <object> . <name>
+change field: <object> . <name> = <value> ;
+call: <value> . <name> ( <values> )
+function type: order ( <types> ) gives <type>
+function type: order ( <types> )
+
+import: bring <file> ;
+read: unearth <file>
+exists: buried <file>
+save: bury <value> in <file> ;
+
 list: [ <values> ]
 item: <list> [ <place> ]
 length: size of <value>

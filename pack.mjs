@@ -27,11 +27,14 @@ export function pack(compiler, source, file) {
 // The compiler of ${title}, in one file. It needs Node.js 20 or newer, and nothing else:
 //   node ${name} ${example} --run
 import { readFileSync, readSync, writeFileSync } from 'node:fs';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { gunzipSync } from 'node:zlib';
 
 ${codeOf('compiler.mjs')}
 ${codeOf('runner.mjs')}
+${codeOf('folder.mjs')}
 ${codeOf('tool.mjs')}
 const HELP = ${quoted(`The compiler of ${title}.
 

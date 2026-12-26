@@ -43,10 +43,10 @@ the same compiler:
 | --- | --- | --- |
 | [Tiny](languages/tiny.lang) | the smallest one, to start from | [hello.tiny](examples/hello.tiny) |
 | [Pirate](languages/pirate.lang) | C and Java, with types, `;` and `{ }` | [treasure.pirate](examples/treasure.pirate) |
-| [Snake](languages/snake.lang) | Python, where the spaces in front of a line count | [primes.snake](examples/primes.snake), [guess.snake](examples/guess.snake) |
+| [Snake](languages/snake.lang) | Python, where the spaces in front of a line count | [primes.snake](examples/primes.snake), [guess.snake](examples/guess.snake), [scores.snake](examples/scores.snake) |
 | [Robot](languages/robot.lang) | plain words, without brackets | [kitchen.robot](examples/kitchen.robot) |
 | [Gamer](languages/gamer.lang) | words from games, in ten lines | [boss.gg](examples/boss.gg) |
-| [Mythos](languages/mythos.lang) | a part of [Mythos](https://github.com/Kiel-Hyre/automata-mythos), where this compiler comes from | [heroes.myth](examples/heroes.myth) |
+| [Mythos](languages/mythos.lang) | a part of [Mythos](https://github.com/Kiel-Hyre/automata-mythos), where this compiler comes from | [heroes.myth](examples/heroes.myth), [quest.myth](examples/quest.myth) |
 
 ## Make your own
 
@@ -105,6 +105,10 @@ node elf.mjs hello.elf --run
 | `<line>` | the end of the line |
 | `<list>` `<place>` `<from>` `<to>` `<step>` | a value too, for one use |
 | `<start>` `<after>` | one statement in a `for`, like `i = 0` and `i += 1` |
+| `<fields>` | the things in a class, which look like your `field` |
+| `<object>` | a value that is an object of a class |
+| `<types>` | what a function in a variable takes |
+| `<file>` | the name of a file |
 
 ### With types or without
 
@@ -114,6 +118,59 @@ finds the types out by itself. Both ways it checks them **before** a program run
 
 With `numbers: decimal` there is one type of number, so `7 / 2` is `3.5`. With
 `numbers: whole and decimal` there are two, so `7 / 2` is `3`, like in C.
+
+### Bigger programs
+
+These are pieces like all others: leave them out, and your language doesn't have
+them.
+
+**Classes**, for your own types with things in them:
+
+```
+class: class <name> { <fields> }
+field: <type> <name> ;
+field: <type> <name> = <value> ;
+new: new <name> ( <values> )
+get field: <object> . <name>
+change field: <object> . <name> = <value> ;
+```
+
+```
+class Hero {
+  string name;
+  int hp = 100;
+}
+
+Hero ajax = new Hero("Ajax");
+ajax.hp = 50;
+print(ajax.name, ajax.hp);
+```
+
+**Functions in a variable**, to keep one or to give it to another function:
+
+```
+function type: fn < <type> > ( <types> )    fn<int>(int, int) add = plus;
+                                            print(add(2, 3));
+```
+
+Without types it needs nothing extra: `add = plus` just works.
+
+**Imports**, to use what is in another file. All files share their names, so two
+functions with the same name are a mistake, and it says where they are:
+
+```
+import: import <file> ;                import "tools";
+```
+
+**Files**:
+
+```
+read: read ( <file> )                  string text = read("notes.txt");
+exists: exists ( <file> )              if (exists("notes.txt")) { ... }
+save: save ( <file> , <value> ) ;      save("notes.txt", "hello");
+```
+
+[scores.snake](examples/scores.snake) uses all four of them.
 
 ## What you get for free
 
@@ -127,15 +184,19 @@ With `numbers: decimal` there is one type of number, so `7 / 2` is `3.5`. With
   ```
 - Memory is given back by itself. There are no pointers.
 - Safe programs: a wrong place in a list, dividing by zero or a number that gets
-  too big stops with a message. A program can only show texts and ask for them. It
-  can't use your files or the network.
+  too big stops with a message. A program can only use files in the folder where
+  you run it, and only when its language has `read` or `save`. It can't use the
+  network or anything else of your computer.
 
 ## What it can't do
 
-- Only what is in [docs/pieces.md](docs/pieces.md). There are no classes, no
-  functions as values, no imports and no files. For those, change the Rust code.
+Two rules are the same in every language:
+
 - The items of a list all have the same type.
 - The order of operators is fixed: `*` always goes before `+`.
+
+And there is only what is in [docs/pieces.md](docs/pieces.md). For a new piece,
+change the Rust code.
 
 ## How it works
 

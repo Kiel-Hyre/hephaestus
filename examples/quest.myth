@@ -1,0 +1,36 @@
+?? Your own types, a QUEST in a variable, and code from another file
+SUMMON "armory";
+
+CHEST Hero |<|
+  SONG name;
+  GOLD hp = 100;
+  Weapon weapon;
+  QUEST<GOLD> attack = swing;
+  Hero friend = NONE;
+|>|
+
+QUEST hit(Hero hero, Hero other) |<|
+  GOLD damage = hero.attack(hero.weapon);
+  other.hp -= damage;
+  ECHO(hero.name + " hits with " + hero.weapon.name + ", " + other.name + " has " + other.hp + " hp left");
+|>|
+
+OLYMPUS |<|
+  Hero ajax;
+  ajax.name = "Ajax";
+  ajax.weapon.name = "an axe";
+  ajax.weapon.power = 20;
+
+  Hero hydra;
+  hydra.name = "Hydra";
+
+  hit(ajax, hydra);
+  ajax.attack = smash;
+  hit(ajax, hydra);
+  hit(hydra, ajax);
+
+  TRIAL (ajax.friend == NONE) |<|
+    ajax.friend = hydra;
+  |>|
+  ECHO(ajax.name + " is now friends with " + ajax.friend.name);
+|>|

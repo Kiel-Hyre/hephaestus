@@ -9,20 +9,23 @@
 //! keeps the addresses in its variables in a frame, see ``root``.
 
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use crate::checker::*;
 use crate::language::{Language, Part, Place};
-use crate::runtime::{self, Settings, COLLECT_EVERY, DATA_START, ROOTS_SIZE, SCRATCH_END, STEP_TOO_SMALL};
+use crate::runtime::{self, Settings, COLLECT_EVERY, DATA_START, FILE_STEP, ROOTS_SIZE, SCRATCH_END, STEP_TOO_SMALL};
 use crate::wasm::{Arg, Function as Made, Global, Instruction, Module, Name, Wasm, PAGE};
 
 /// These hand out memory
-const ALLOCATING: [&str; 10] = ["$ask", "$text_join", "$text_at", "$text_character", "$whole_to_text", "$decimal_to_text",
+const ALLOCATING: [&str; 12] = ["$ask", "$read", "$new_object", "$text_join", "$text_at", "$text_character", "$whole_to_text", "$decimal_to_text",
     "$number_to_text", "$new_list", "$list_add", "$no_memory"];
-const LIST_TO_TEXT: &str = "$list_to_text.";
+const TO_TEXT: &str = "$to_text.";
 
 /// These two aren't real instructions, see add_frames
 const ROOT: &str = "root";
 const SAFE_POINT: &str = "safe point";
+/// Stands for any function that is in a variable
+const TABLE: &str = "$table";
 
 /// The function that is being made
 #[derive(Default)]
@@ -38,6 +41,13 @@ struct Building {
     exits: Vec<(Name, Name)>,
 }
 
+/// Where the fields of an object are, see $new_object
+struct Layout {
+    size: u32,
+    addresses: u32,
+    offsets: Vec<u32>,
+}
+
 /// A finished function, and how many places its frame has
 type Built = (Made, usize);
 
@@ -46,13 +56,16 @@ struct Writer<'a> {
     is_decimal: bool,
     /// How the language writes yes and no
     truths: [Name; 2],
+    /// How it writes no object at all, when it can
+    none: Option<Name>,
+    layouts: Vec<Layout>,
     module: Module,
     now: Building,
     names: Vec<Name>,
     vars: HashMap<VarId, Name>,
     texts: HashMap<Name, u32>,
     data_end: u32,
-    /// Functions that make a text of a type of list
+    /// Functions that make a text of a type of list or object
     makers: Vec<Built>,
     maker_of: HashMap<String, Name>,
     labels: usize,
@@ -68,6 +81,7 @@ pub fn write(language: &Language, program: &Program, settings: Settings) -> Modu
     };
     let mut writer = Writer {
         program, is_decimal: language.is_decimal, truths: [word("yes", "yes"), word("no", "no")],
+        none: language.has("none").then(|| word("none", "")), layouts: program.classes.iter().map(|class| layout(program, class)).collect(),
         module: Module { max_pages: settings.memory / PAGE, ..Module::default() }, now: Building::default(),
         names: program.functions.iter().enumerate().map(|(i, function)| format!("$own_{}.{i}", function.name).into()).collect(),
         vars: HashMap::new(), texts: HashMap::new(), data_end: DATA_START, makers: vec![], maker_of: HashMap::new(), labels: 0,
@@ -80,13 +94,26 @@ fn zero(wasm: Wasm) -> Arg {
     if wasm == Wasm::F64 { 0.0.into() } else { 0.into() }
 }
 
+fn layout(program: &Program, class: &Class) -> Layout {
+    let is_address = |field: &Field| program.types.is_address(field.ty);
+    let addresses = class.fields.iter().filter(|field| is_address(field)).count() as u32;
+    let (mut address, mut other) = (8, (8 + 4 * addresses).next_multiple_of(8));
+    let offsets = class.fields.iter().map(|field| {
+        let (next, step) = if is_address(field) { (&mut address, 4) } else { (&mut other, 8) };
+        *next += step;
+        *next - step
+    }).collect();
+    Layout { size: other, addresses, offsets }
+}
+
 /// Does this call a function of the program? Then memory can be given back meanwhile
 fn calls(value: &Expr) -> bool {
     match &value.what {
-        What::Call(..) => true,
+        What::Call(..) | What::CallValue(..) => true,
         What::Binary(_, a, b) | What::Item(a, b) => calls(a) || calls(b),
-        What::Not(a) | What::Negative(a) | What::Length(a) | What::Convert(a) | What::Cut(a) | What::Answer(Some(a)) => calls(a),
-        What::List(items) => items.iter().any(calls),
+        What::Not(a) | What::Negative(a) | What::Length(a) | What::Convert(a) | What::Cut(a) | What::Answer(Some(a)) | What::Field(a, _)
+            | What::Read(a) | What::Exists(a) => calls(a),
+        What::List(items) | What::New(_, items) => items.iter().any(calls),
         _ => false,
     }
 }
@@ -167,7 +194,7 @@ impl Writer<'_> {
     fn add_safe_point(&mut self, start: usize) {
         let body = &mut self.now.function.body;
         let allocates = body[start..].iter().any(|i| match &i.arg {
-            Arg::Name(name) if i.op == "call" => ALLOCATING.contains(&&**name) || name.starts_with(LIST_TO_TEXT),
+            Arg::Name(name) if i.op == "call" => ALLOCATING.contains(&&**name) || name.starts_with(TO_TEXT),
             _ => false,
         });
         if allocates {
@@ -188,7 +215,14 @@ impl Writer<'_> {
                 if let (Arg::Name(name), "call") = (&i.arg, i.op) {
                     callers.entry(name.clone()).or_default().push(function.name.clone());
                 }
+                // Nobody knows which function of the table that will be
+                if i.op == "call_indirect" {
+                    callers.entry(TABLE.into()).or_default().push(function.name.clone());
+                }
             }
+        }
+        for name in &self.module.table {
+            callers.entry(name.clone()).or_default().push(TABLE.into());
         }
         let mut waiting: Vec<Name> = collecting.iter().cloned().collect();
         while let Some(name) = waiting.pop() {
@@ -316,7 +350,7 @@ impl Writer<'_> {
     }
 
     fn position(&mut self, place: Place) {
-        self.emit("i32.const", place.line);
+        self.emit("i32.const", place.file * FILE_STEP + place.line);
         self.emit("i32.const", place.col);
     }
 
@@ -361,7 +395,7 @@ impl Writer<'_> {
             self.vars.insert(var, name.clone());
             params.push((name, self.wasm(self.program.vars[var].ty)));
         }
-        let gives = (function.reward != NOTHING).then(|| self.wasm(function.reward));
+        let gives = (self.program.types.real(function.reward) != NOTHING).then(|| self.wasm(function.reward));
         self.building(Made::new(self.names[id].clone(), params.clone(), gives), |to| {
             for (&var, (name, _)) in function.params.iter().zip(&params) {
                 if to.is_address(to.program.vars[var].ty) {
@@ -512,6 +546,19 @@ impl Writer<'_> {
                 self.emit("local.get", &kept);
                 self.emit_for(wasm, "store", 0);
             }
+            Do::SetField { object, field, value } => {
+                self.operand(object, &[value]);
+                let class = self.there(object, *field);
+                self.value(value);
+                let offset = self.layouts[class].offsets[*field];
+                self.emit_for(self.wasm(value.ty), "store", offset);
+            }
+            Do::Save { file, value } => {
+                self.operand(file, &[value]);
+                self.value(value);
+                self.position(file.place);
+                self.emit("call", "$save");
+            }
             Do::Return(value) => {
                 if let Some(value) = value {
                     self.value(value);
@@ -520,7 +567,7 @@ impl Writer<'_> {
             }
             Do::Run(value) => {
                 self.value(value);
-                if value.ty != NOTHING {
+                if self.program.types.real(value.ty) != NOTHING {
                     self.emit("drop", ());
                 }
             }
@@ -604,7 +651,7 @@ impl Writer<'_> {
             to.emit("select", ());
             to.emit("br_if", stop);
             to.emit("local.get", &counter);
-            if wasm == Wasm::I64 && to.program.vars[var].ty == DECIMAL {
+            if wasm == Wasm::I64 && to.program.types.real(to.program.vars[var].ty) == DECIMAL {
                 to.emit("f64.convert_i64_s", ());
             }
             to.set(var);
@@ -703,8 +750,19 @@ impl Writer<'_> {
         self.emit("i32.const", i32::from(self.is_address(ty)));
     }
 
+    /// The object on the stack has to be one. Returns its class.
+    fn there(&mut self, object: &Expr, field: usize) -> usize {
+        let class = self.program.types.class(object.ty).unwrap();
+        if self.none.is_some() {
+            self.push_text(&self.program.classes[class].fields[field].name);
+            self.position(object.place);
+            self.emit("call", "$there");
+        }
+        class
+    }
+
     fn value(&mut self, value: &Expr) {
-        let ty = value.ty;
+        let ty = self.program.types.real(value.ty);
         match &value.what {
             What::Whole(number) => self.emit("i64.const", *number),
             What::Decimal(number) => self.emit("f64.const", *number),
@@ -738,6 +796,36 @@ impl Writer<'_> {
                     self.operand(arg, &args[i + 1..].iter().collect::<Vec<_>>());
                 }
                 self.emit("call", self.names[*function].clone());
+            }
+            What::Function(place) => {
+                let name = self.program.values[*place].map(|copy| self.names[copy].clone());
+                let table = &mut self.module.table;
+                let number = name.map_or(0, |name| 1 + table.iter().position(|own| *own == name).unwrap_or_else(|| {
+                    table.push(name);
+                    table.len() - 1
+                }));
+                self.emit("i32.const", number);
+            }
+            What::CallValue(function, args) => {
+                for (i, arg) in args.iter().enumerate() {
+                    self.operand(arg, &args[i + 1..].iter().chain([&**function]).collect::<Vec<_>>());
+                }
+                self.value(function);
+                let params = args.iter().map(|arg| self.wasm(arg.ty)).collect();
+                self.emit("call_indirect", Arg::Signature(Rc::new((params, (ty != NOTHING).then(|| self.wasm(ty))))));
+            }
+            What::None => self.emit("i32.const", 0),
+            What::New(class, fields) => self.object(*class, fields),
+            What::Field(object, field) => {
+                self.value(object);
+                let class = self.there(object, *field);
+                let offset = self.layouts[class].offsets[*field];
+                self.emit_for(self.wasm(ty), "load", offset);
+            }
+            What::Read(file) | What::Exists(file) => {
+                self.value(file);
+                self.position(file.place);
+                self.emit("call", if matches!(value.what, What::Read(_)) { "$read" } else { "$exists" });
             }
             What::List(items) => self.list(items, self.program.types.item(ty).unwrap_or(WHOLE), items.iter().any(calls)),
             What::Item(list, place) => {
@@ -774,7 +862,7 @@ impl Writer<'_> {
             }
             What::Convert(inside) => {
                 self.value(inside);
-                self.convert(inside.ty, ty, value.place);
+                self.convert(inside.ty, ty, value.place, false);
             }
             What::Cut(inside) => {
                 self.value(inside);
@@ -804,6 +892,24 @@ impl Writer<'_> {
             self.emit_for(self.wasm(item), "store", 8 + i as u32 * size);
         }
         self.emit("local.get", &list);
+    }
+
+    fn object(&mut self, class: usize, fields: &[Expr]) {
+        let Layout { size, addresses, .. } = self.layouts[class];
+        self.emit("i32.const", size);
+        self.emit("i32.const", addresses);
+        self.emit("call", "$new_object");
+        let object = self.hold(Wasm::I32);
+        self.emit("local.set", &object);
+        if fields.iter().any(calls) {
+            self.root(&object);
+        }
+        for (i, value) in fields.iter().enumerate() {
+            self.emit("local.get", &object);
+            self.value(value);
+            self.emit_for(self.wasm(value.ty), "store", self.layouts[class].offsets[i]);
+        }
+        self.emit("local.get", &object);
     }
 
     fn binary(&mut self, op: Op, left: &Expr, right: &Expr, value: &Expr) {
@@ -841,10 +947,11 @@ impl Writer<'_> {
 
     /// + - * / % ^ with the two values on the stack
     fn operate(&mut self, op: Op, value: &Expr) {
+        let ty = self.program.types.real(value.ty);
         if self.program.types.is_text(value.ty) {
             return self.emit("call", "$text_join");
         }
-        if value.ty == WHOLE {
+        if ty == WHOLE {
             self.position(value.place);
             return self.emit("call", match op {
                 Op::Plus => "$whole_add",
@@ -869,9 +976,24 @@ impl Writer<'_> {
         self.emit("call", "$decimal_check");
     }
 
-    /// Turn the value on the stack into another type.
-    fn convert(&mut self, found: Type, wanted: Type, place: Place) {
-        let found = if self.program.types.is_text(found) { TEXT } else { found };
+    /// Turn the value on the stack into another type. Inside of an object another
+    /// object is only its name, because two of them can be in each other.
+    fn convert(&mut self, found: Type, wanted: Type, place: Place, is_inside: bool) {
+        let types = &self.program.types;
+        let found = types.real(found);
+        if types.signature(found).is_some() {
+            self.emit("drop", ());
+            return self.push_text("a function");
+        }
+        if types.is_object(found) && (is_inside || types.class(found).is_none()) {
+            let none = self.none.clone().unwrap_or("".into());
+            let name = types.class(found).map_or(none.clone(), |class| self.program.classes[class].name.clone());
+            self.open_if("object", Some(Wasm::I32));
+            self.push_text(&name);
+            self.emit("else", ());
+            self.push_text(&none);
+            return self.end();
+        }
         if found == TEXT {
             match wanted {
                 TRUTH => for truth in self.truths.clone() {
@@ -900,26 +1022,63 @@ impl Writer<'_> {
                 self.end();
             }
             _ => {
-                let maker = self.list_to_text(found);
+                let maker = self.maker(found, is_inside);
                 self.emit("call", maker);
             }
         }
     }
 
-    /// The function that makes [1, 2, 3] of a type of list
-    fn list_to_text(&mut self, ty: Type) -> Name {
-        let Some(item) = self.program.types.item(ty) else { unreachable!() };
-        let key = self.program.types.key(ty);
+    /// The function that makes a text of a type of list, or of a class
+    fn maker(&mut self, ty: Type, is_inside: bool) -> Name {
+        let key = format!("{} {is_inside}", self.program.types.key(ty));
         if let Some(known) = self.maker_of.get(&key) {
             return known.clone();
         }
-        let name: Name = format!("{LIST_TO_TEXT}{}", self.maker_of.len()).into();
+        let name: Name = format!("{TO_TEXT}{}", self.maker_of.len()).into();
         self.maker_of.insert(key, name.clone());
-        // Nothing in here gives memory back, so the addresses are safe
+        // Nothing in there gives memory back, so the addresses are safe
+        let built = match self.program.types.item(ty) {
+            Some(item) => self.list_to_text(name.clone(), item, is_inside),
+            None => self.object_to_text(name.clone(), self.program.types.class(ty).unwrap()),
+        };
+        self.makers.push(built);
+        name
+    }
+
+    /// Ship(name: Anne, gold: 5)
+    fn object_to_text(&mut self, name: Name, class: usize) -> Built {
+        let program = self.program;
+        let Class { name: own, fields } = &program.classes[class];
+        let object: Name = "$object".into();
+        self.building(Made::new(name, vec![(object.clone(), Wasm::I32)], Some(Wasm::I32)), |to| {
+            if let Some(none) = to.none.clone() {
+                to.emit("local.get", &object);
+                to.emit("i32.eqz", ());
+                to.open_if("nothing", None);
+                to.push_text(&none);
+                to.emit("return", ());
+                to.end();
+            }
+            to.push_text(&format!("{own}("));
+            for (i, field) in fields.iter().enumerate() {
+                to.push_text(&format!("{}{}: ", if i > 0 { ", " } else { "" }, field.name));
+                to.emit("call", "$text_join");
+                to.emit("local.get", &object);
+                to.emit_for(to.wasm(field.ty), "load", to.layouts[class].offsets[i]);
+                to.convert(field.ty, TEXT, Place::default(), true);
+                to.emit("call", "$text_join");
+            }
+            to.push_text(")");
+            to.emit("call", "$text_join");
+        })
+    }
+
+    /// [1, 2, 3]
+    fn list_to_text(&mut self, name: Name, item: Type, is_inside: bool) -> Built {
         let (list, text, i): (Name, Name, Name) = ("$list".into(), "$text".into(), "$i".into());
-        let mut function = Made::new(name.clone(), vec![(list.clone(), Wasm::I32)], Some(Wasm::I32));
+        let mut function = Made::new(name, vec![(list.clone(), Wasm::I32)], Some(Wasm::I32));
         function.locals = vec![(text.clone(), Wasm::I32), (i.clone(), Wasm::I32)];
-        let built = self.building(function, |to| {
+        self.building(function, |to| {
             to.push_text("[");
             to.emit("local.set", &text);
             let (done, again) = (to.label("done"), to.label("again"));
@@ -939,7 +1098,7 @@ impl Writer<'_> {
             to.end();
             to.emit("call", "$text_join");
             to.push_item(&list, &i, item);
-            to.convert(item, TEXT, Place::default());
+            to.convert(item, TEXT, Place::default(), is_inside);
             to.emit("call", "$text_join");
             to.emit("local.set", &text);
             to.emit("local.get", &i);
@@ -952,8 +1111,6 @@ impl Writer<'_> {
             to.emit("local.get", &text);
             to.push_text("]");
             to.emit("call", "$text_join");
-        });
-        self.makers.push(built);
-        name
+        })
     }
 }

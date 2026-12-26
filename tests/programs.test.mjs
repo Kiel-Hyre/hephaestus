@@ -34,8 +34,8 @@ describe('statements', () => {
     pirate('each c in "ab" { while (aye) { belay; } shout(c); }', 'a', 'b');
   });
   test('asking reads what the variable can hold', () => {
-    shows('pirate', ship('doubloons a; message b; truth c; parley(a); parley(b); parley(c); shout(a + 1, b, c);'), ['13 Anne aye'], ['12', 'Anne', 'aye']);
-    shows('robot', 'listen for x\nsay x plus "!"', ['hi!'], ['hi']);
+    shows('pirate', ship('doubloons a; message b; truth c; parley(a); parley(b); parley(c); shout(a + 1, b, c);'), ['13 Anne aye'], { answers: ['12', 'Anne', 'aye'] });
+    shows('robot', 'listen for x\nsay x plus "!"', ['hi!'], { answers: ['hi'] });
   });
   test('code by how far in it is', () => {
     snake('if 1 > 2:\n  print("a")\nelif 2 > 1:\n\n    # note\n    if True:\n     print("b")\n    print("c")\nelse:\n  print("d")\nprint("e")', 'b', 'c', 'e');
@@ -60,7 +60,7 @@ test('mistakes that are found before a program runs', () => {
   for (const [program, message] of [
     ['shout("a")', '2:11 Expected `;` but found `}`. `show` looks like: shout ( <values> ) ;'],
     ['shuot("a");', '2:1 There is no function `shuot`. Did you mean `shout`?'],
-    ['doublons x = 5;', '2:1 `doublons` means nothing here. Did you mean `doubloons`?'],
+    ['doublons x = 5;', '2:1 There is no type `doublons`. Did you mean `doubloons`?'],
     ['doubloons gold; shout(glod);', '2:23 There is no variable `glod`. Did you mean `gold`?'],
     ['doubloons x = "a";', "2:15 `x` is `doubloons`, so it can't be `message`"],
     ['doubloons x = 1;\nx = 2.5;', "3:5 `x` is `doubloons` since line 2, so it can't become `rum`"],

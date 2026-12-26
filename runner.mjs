@@ -1,5 +1,6 @@
-// Runs a compiled program. It can only show texts, ask for them, and stop with a
-// message. It can't use files, the network or anything else of the computer.
+// Runs a compiled program. It can only show texts, ask for them, use files when it
+// gets a Folder for them, and stop with a message. It can't use the network or
+// anything else of the computer.
 
 const FAILURES = {
   1: () => "Can't divide by zero",
@@ -15,16 +16,20 @@ const FAILURES = {
   13: () => 'This answer is too big',
   14: () => 'This has no answer, like a root of a number below zero',
   15: () => TOO_DEEP,
-  16: value => `This has to be a whole number, and not ${value}`
+  16: value => `This has to be a whole number, and not ${value}`,
+  17: value => `There is no object here, so it has no \`${value}\``
 };
 const TOO_DEEP = 'Too many functions are waiting for each other. Does one call itself forever?';
 const MAX_SHOWN = 200;
+const FILE_STEP = 2 ** 20;
 
-/** Something the program did wrong while running. Line 0 means unknown. */
+/** Something the program did wrong while running. Line 0 means unknown. The file
+ * is 0 for the program itself, or a place in the list of its imports from 1 on. */
 export class ProgramError extends Error {
   constructor(message, line = 0, col = 0) {
     super(message);
-    this.line = line;
+    this.file = Math.floor(line / FILE_STEP);
+    this.line = line % FILE_STEP;
     this.col = col;
   }
 }
@@ -33,8 +38,9 @@ export class ProgramError extends Error {
  * @param {Uint8Array} wasm the compiled program
  * @param {(text: string) => void} show called for every line to show
  * @param {() => string} ask called for every answer that it wants
+ * @param {import('./folder.mjs').Folder} [folder] where it can use files
  */
-export function runProgram(wasm, { show, ask }) {
+export function runProgram(wasm, { show, ask, folder }) {
   let exports;
   const read = at => {
     const { buffer } = exports.memory;
@@ -49,10 +55,22 @@ export function runProgram(wasm, { show, ask }) {
     new Uint8Array(exports.memory.buffer).set(bytes, at + 4);
     return at;
   };
+  const withFile = work => (...values) => {
+    const [line, col] = values.splice(-2);
+    try {
+      if (!folder) throw new Error("This program can't use files here");
+      return work(...values.map(read));
+    } catch (error) {
+      throw new ProgramError(error.message, line, col);
+    }
+  };
   const outside = {
     show: at => show(read(at)),
     ask: () => write(ask()),
     pow: Math.pow,
+    read: withFile(name => write(folder.read(name))),
+    exists: withFile(name => Number(folder.exists(name))),
+    save: withFile((name, text) => folder.save(name, text)),
     fail: (code, line, col, at) => {
       const value = read(at);
       throw new ProgramError(FAILURES[code](value.length > MAX_SHOWN ? `${value.slice(0, MAX_SHOWN)}...` : value), line, col);
